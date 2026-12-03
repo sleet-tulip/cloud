@@ -325,8 +325,8 @@ main{padding-top:32px}
 .goal-dial span{font-size:12px;margin-top:6px}
 .btn-primary,.btn-primary:hover{background:var(--action-fill,var(--brand));border-color:var(--action-edge,transparent);box-shadow:none;color:var(--action-text,white);font-weight:600}
 .btn-primary:hover{background:color-mix(in srgb,var(--action-fill,var(--brand)) 94%,#172039)}
-.daily-card .daily-start{background:var(--hero-light);color:var(--brand-ink);border:0;min-height:44px;justify-content:space-between;padding-inline:18px}
-.daily-card .daily-start:hover{background:white}
+.daily-remaining{font-size:17px;font-weight:600}
+.daily-overview-note{font-size:12px;margin-top:3px}
 .goal-settings{min-width:0;font-size:13px;border-top:1px solid color-mix(in srgb,currentColor 35%,transparent);padding-top:8px}
 .goal-settings summary{cursor:pointer;padding:4px 6px;border-radius:5px}
 .goal-settings summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
@@ -408,7 +408,6 @@ main{padding-top:32px}
 [data-appearance=dark] .nav-btn.active{background:var(--surface-hover)}
 [data-appearance=dark] :is(.theme-choice:hover,.theme-choice:focus-visible,.table tr:hover td,.btn-ghost:hover,.group-head:hover,.option:not(.ok,.no,.sel):hover){background:var(--surface-hover)}
 [data-appearance=dark] .daily-card{color:#fff}
-[data-appearance=dark] .daily-card .daily-start{background:var(--brand-ink);color:#172032}
 [data-appearance=dark] .goal-dial{--hero-text:#fff}
 [data-appearance=dark] :is(.fb-head.ok,.answer-line b){color:var(--ok)}
 [data-appearance=dark] :is(.trap,.fb-head.no){color:var(--bad)}
@@ -435,7 +434,6 @@ main{padding-top:32px}
   .daily-card{grid-template-columns:minmax(0,1fr) 96px;grid-template-rows:auto auto auto;gap:10px 16px;padding:18px 20px;align-items:center}
   .goal-dial{grid-column:2;grid-row:1/3;width:92px;padding:5px;justify-self:end}
   .goal-dial b{font-size:32px}.goal-dial span{font-size:11px;margin:0}
-  .daily-card .daily-start{justify-self:start;gap:14px;min-height:38px}
   .goal-settings{grid-column:1/-1;margin:3px 0 0;padding-top:8px}
   .practice-card{padding:18px}.workspace .stat{padding:0 12px}
   .workspace .stat b{font-size:23px}.workspace .setup-grid{grid-template-columns:1fr}
@@ -1435,11 +1433,14 @@ const QuizCore = (function(){
   }
 
   /* ---------- 会话 ---------- */
+  function roundSize(available) {
+    const count = state.setup.count;
+    return count === 'all' ? available : Math.min(available, Math.max(1, parseInt(count,10) || 10));
+  }
   /* 抽题：交给核心的 pickQuestions（优先没做过的题，可穿插错题） */
   function buildPool() {
     const cfg = state.setup;
-    const total = state.bank.length;
-    const count = cfg.count === 'all' ? total : Math.max(1, Math.min(parseInt(cfg.count, 10) || 10, total || 1));
+    const count = roundSize(scopeQuestions(cfg.scope).length);
     return C.pickQuestions(state.bank, state.progress, state.wrongBook, {
       scope: cfg.scope,
       count,
@@ -1471,7 +1472,7 @@ const QuizCore = (function(){
 
   function startFromSetup() {
     const res = buildPool();
-    if (!res.pool.length) { toast('这个范围里没有可练的题目'); return; }
+    if (!res.pool.length) { state.session = null; render(); toast('这个范围里没有可练的题目，可以换个范围'); return; }
     startSession(res.pool, 'practice', res);
   }
 
@@ -1503,8 +1504,12 @@ const QuizCore = (function(){
   }
 
   function dailyStats() {
-    const day = todayKey(Date.now());
-    const done = (state.daily && state.daily.date === day) ? state.daily.count : 0;
+    const now = Date.now();
+    const dayStart = new Date(now).setHours(0,0,0,0);
+    const done = state.bank.filter(q => {
+      const lastAt = state.progress[q.id]?.lastAt;
+      return lastAt >= dayStart && lastAt <= now;
+    }).length;
     const goal = dailyGoalForBank(state.setup.dailyGoal);
     const total = state.bank.length;
     const mastered = countMastered();
@@ -1516,7 +1521,8 @@ const QuizCore = (function(){
     return {
       done: done,
       goal: goal,
-      donePct: goal ? Math.min(100, Math.round((done / goal) * 100)) : 0,
+      leftToday: Math.max(0, goal - done),
+      donePct: goal ? Math.min(100, Math.floor(done * 100 / goal)) : 0,
       total: total,
       mastered: mastered,
       masteredPct: total ? Math.round((mastered / total) * 100) : 0,
@@ -1524,25 +1530,6 @@ const QuizCore = (function(){
       perDay: perDay,
       daysLeft: daysLeft
     };
-  }
-
-  /* 今日任务抽题：待复习错题优先，其余用没做过的题补，最后用做过的补 */
-  function buildDailyPool(goal) {
-    const now = Date.now();
-    const due = Object.keys(state.wrongBook)
-      .filter(id => byId.has(id) && C.needsReview(state.wrongBook[id], now))
-      .sort((a, b) => C.reviewPriority(state.wrongBook[b], now) - C.reviewPriority(state.wrongBook[a], now))
-      .map(id => byId.get(id));
-    const unseen = state.bank.filter(q => !state.progress[q.id]);
-    const seen = state.bank.filter(q => state.progress[q.id]);
-    const pool = [];
-    const put = q => { if (q && pool.indexOf(q) < 0) pool.push(q); };
-
-    const dueTake = Math.min(due.length, Math.ceil(goal * 0.5));
-    for (let i = 0; i < dueTake; i++) put(due[i]);
-    for (let i = 0; i < unseen.length && pool.length < goal; i++) put(unseen[i]);
-    for (let i = 0; i < seen.length && pool.length < goal; i++) put(seen[i]);
-    return pool.slice(0, goal);
   }
 
   /* 记录「做过」：用于新一轮优先抽没做过的题，同时累计当日任务进度 */
@@ -1649,9 +1636,7 @@ const QuizCore = (function(){
     const scoped = scopeQuestions(cfg.scope);
     const scopedTotal = scoped.length;
     const scopedUnseen = scoped.filter(q => !state.progress[q.id]).length;
-    const countNum = scopedTotal === 0
-      ? 0
-      : (cfg.count === 'all' ? scopedTotal : Math.max(1, Math.min(parseInt(cfg.count, 10) || 10, scopedTotal)));
+    const countNum = roundSize(scopedTotal);
     const now = Date.now();
     const dueInScope = scoped.filter(q => C.needsReview(state.wrongBook[q.id], now)).length;
     const plannedWrong = Math.min(dueInScope, Math.max(1, Math.round(countNum * 0.3)));
@@ -1673,11 +1658,12 @@ const QuizCore = (function(){
         <time>${new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(now)}</time>
       </div>
       <div class="card pad daily-card">
-        <h3>今日任务</h3>
+        <h3>今日学习总览</h3>
         <div class="goal-dial${daily.donePct === 0 ? ' is-empty' : ''}" style="--done:${daily.donePct}%" role="img" aria-label="今日已完成 ${daily.done} 题，目标 ${daily.goal} 题">
-          <div><b>${daily.done}</b><span>目标 ${daily.goal} 题</span></div>
+          <div><b>${daily.donePct}%</b><span>已练 ${daily.done} / ${daily.goal} 题</span></div>
         </div>
-        <button class="btn btn-primary daily-start" data-act="start-daily"${daily.total ? '' : ' disabled'}>${daily.goal && daily.done >= daily.goal ? '继续练习' : '开始今日任务'} <span aria-hidden="true">→</span></button>
+        <div><p class="daily-remaining">${daily.leftToday ? '今天还需练 ' + daily.leftToday + ' 题' : daily.goal ? '今日目标已完成' : '当前题库为空'}</p>
+          <p class="daily-overview-note">按当前题库统计，同一道题当天只计一次。</p></div>
         <details class="goal-settings"><summary>调整学习目标</summary>
           <label>每日题量 <input class="mini-input" type="number" min="${daily.total ? 1 : 0}" max="${daily.total}" value="${daily.goal}" data-act="set-goal"${daily.total ? '' : ' disabled'}></label>
           <span class="tiny">当前题库每日最多 ${daily.total} 题</span>
@@ -1706,7 +1692,7 @@ const QuizCore = (function(){
             </select>
           </div>
           <div class="field">
-            <label for="count-input">题目数量</label>
+            <label for="count-input">每轮题量</label>
             <div class="count-row">
               <input type="number" id="count-input" inputmode="numeric" min="1" max="${scopedTotal || 1}" value="${countNum}" data-act="set-count-input">
               <button class="chip${cfg.count === '10' || cfg.count === 10 ? ' on' : ''}" data-act="set-count" data-count="10">10</button>
@@ -1740,7 +1726,7 @@ const QuizCore = (function(){
 
         <div class="setup-actions">
           <p class="hint">${scopeHint}</p>
-          <button class="btn btn-primary" data-act="start"${scopedTotal ? '' : ' disabled'}>开始答题</button>
+          <button class="btn btn-primary" data-act="start"${scopedTotal ? '' : ' disabled'}>开始本轮 · ${countNum} 题</button>
         </div>
       </div>
 
@@ -1900,6 +1886,7 @@ const QuizCore = (function(){
 
   function viewResult() {
     const s = state.session;
+    const daily = dailyStats();
     const total = s.pool.length;
     const correct = s.answers.filter(a => a.correct).length;
     const rate = total ? Math.round(correct / total * 100) : 0;
@@ -1932,8 +1919,9 @@ const QuizCore = (function(){
         <div class="result-info">
           <h2>${rate >= 90 ? '非常稳，继续保持' : rate >= 70 ? '不错，再补几个薄弱点' : rate >= 40 ? '有进步空间，重点看错题' : '别灰心，错题就是复习清单'}</h2>
           <div class="score-num">答对 <b>${correct}</b> / ${total} 题 · 用时 ${C.fmtDuration(dur)}</div>
+          <p class="hint">今日已练 ${daily.done} / ${daily.goal} 题 · ${daily.leftToday ? '还需练 ' + daily.leftToday + ' 题' : '今日目标已完成'}</p>
           <div class="row" style="margin-top:16px">
-            <button class="btn btn-primary" data-act="again">再练一组</button>
+            <button class="btn btn-primary" data-act="again">${s.mode === 'review' ? '重做本组错题' : '开始下一轮'}</button>
             <button class="btn" data-act="nav" data-view="wrong">去错题本</button>
             <button class="btn btn-ghost" data-act="back-setup">调整设置</button>
           </div>
@@ -2532,14 +2520,6 @@ const QuizCore = (function(){
       switchView(el.dataset.view, 0);
       return;
     }
-    if (act === 'start-daily') {
-      const daily = dailyStats();
-      const remaining = daily.goal - daily.done;
-      const pool = buildDailyPool(remaining > 0 ? remaining : daily.goal);
-      if (!pool.length) { toast('已经没有需要练的题了 🎉'); return; }
-      startSession(pool, 'daily');
-      return;
-    }
     if (act === 'start') { startFromSetup(); return; }
     if (act === 'set-count') {
       state.setup.count = el.dataset.count === 'all' ? 'all' : (parseInt(el.dataset.count, 10) || 10);
@@ -2591,7 +2571,8 @@ const QuizCore = (function(){
     }
     if (act === 'again') {
       const s = state.session;
-      if (s) startSession(s.pool.slice(), s.mode);
+      if (s && s.mode === 'review') startSession(s.pool.slice(), s.mode, s.meta);
+      else if (s) startFromSetup();
       return;
     }
     if (act === 'back-setup') { state.session = null; render(); return; }
@@ -2831,10 +2812,6 @@ const QuizCore = (function(){
     }
     if (act === 'set-scope') {
       state.setup.scope = el.value;
-      const n = scopeQuestions(state.setup.scope).length;
-      if (state.setup.count !== 'all' && (parseInt(state.setup.count, 10) || 10) > n) {
-        state.setup.count = n || 1;
-      }
       save(); render();
     } else if (act === 'set-count-input') {
       const n = scopeQuestions(state.setup.scope).length;
