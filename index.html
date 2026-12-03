@@ -7,10 +7,10 @@
 <style>
 :root{
   --bg:#f3f5fa; --card:#ffffff; --ink:#1b2233; --muted:#697288; --line:#e5e9f2;
-  --brand:#4f63ff; --brand-soft:#eef0ff; --ok:#1a9e5c; --ok-soft:#e8f6ee;
-  --bad:#d9503f; --bad-soft:#fdeceb; --warn:#d98a00; --warn-soft:#fff6e5;
-  --ok-opt:#e2f5ea; --ok-edge:#2f9e63;
-  --bad-opt:#fee9e6; --bad-edge:#d9503f;
+  --brand:#4f63ff; --brand-soft:#eef0ff; --ok:#1e894b; --ok-soft:#f0fbf5;
+  --bad:#c3342d; --bad-soft:#fff2f0; --warn:#d98a00; --warn-soft:#fff6e5;
+  --ok-opt:#f1fcf6; --ok-edge:#4bc98a;
+  --bad-opt:#fff3f1; --bad-edge:#f47a72;
   --shadow:0 1px 2px rgba(20,28,50,.05), 0 8px 24px -12px rgba(20,28,50,.18);
   --radius:16px;
 }
@@ -43,7 +43,8 @@ small{font-size:12px}
 .nav-btn.active{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(20,28,50,.12)}
 .badge{
   position:absolute;top:-3px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;
-  background:var(--bad);color:#fff;font-size:10.5px;line-height:16px;text-align:center;font-weight:700;
+  background:var(--bad);color:#fff;
+  font-size:10.5px;line-height:16px;text-align:center;font-weight:700;
 }
 .badge.hide{display:none}
 
@@ -142,15 +143,15 @@ main{max-width:900px;margin:0 auto;padding:22px 20px 80px}
 .option.sel{border-color:var(--brand);background:var(--brand-soft)}
 .option.sel .key{background:var(--brand);color:#fff}
 .option.ok{border-color:var(--ok-edge);background:var(--ok-opt)}
-.option.ok .key{background:var(--ok-edge);color:#fff}
+.option.ok .key{background:var(--ok);color:#fff}
 .option.no{border-color:var(--bad-edge);background:var(--bad-opt)}
-.option.no .key{background:var(--bad-edge);color:#fff}
+.option.no .key{background:var(--bad);color:#fff}
 .option[disabled]{cursor:default}
 .feedback{margin-top:16px;border-radius:12px;padding:14px 16px;border:1px solid var(--line);background:#fafbfe}
-.feedback.ok{background:var(--ok-soft);border-color:#8fd9b0}
-.feedback.no{background:var(--bad-soft);border-color:#f0a89f}
+.feedback.ok{background:var(--ok-soft);border-color:#a9e4c7}
+.feedback.no{background:var(--bad-soft);border-color:#f7b9af}
 .fb-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;margin-bottom:6px}
-.fb-head.ok{color:#0b7c46}.fb-head.no{color:#b8362a}
+.fb-head.ok{color:var(--ok)}.fb-head.no{color:var(--bad)}
 .fb-line{font-size:13.5px;color:#3b4358;margin-top:2px}
 .fb-exp{font-size:13.5px;color:#4a5266;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(0,0,0,.08);line-height:1.7}
 .answer-line b{color:var(--ok)}
@@ -290,7 +291,7 @@ code{background:#eef1f8;border-radius:5px;padding:1px 5px;font-size:12px;font-fa
 /* 页面强调色从一个色值派生；答题反馈和复习警示保留各自的语义颜色。 */
 :root{
   --bg:#f6f7fa;--card:#fff;--ink:#20232c;--muted:#5e6371;--line:#dedfe6;
-  --brand:#4d6bfe;--on-brand:#fff;--ok:#26704d;--bad:#aa4233;
+  --brand:#4d6bfe;--on-brand:#fff;--ok:#1e894b;--bad:#c3342d;
   --brand-soft:color-mix(in srgb,var(--brand) 10%,white);
   --brand-line:color-mix(in srgb,var(--brand) 38%,#bfc2cd);
   --brand-ink:color-mix(in srgb,var(--brand) 40%,#101118);
@@ -343,7 +344,7 @@ main{padding-top:32px}
 .option.sel,.option.sel:hover:not(:disabled){background:var(--brand-soft);border-color:var(--brand)}
 .progress>i{background:var(--brand)}.bar>i{background:#b47943}
 .progress,.bar,.option .key{background-color:#e6e8ef}
-.option.sel .key{background:var(--action-fill,var(--brand));color:var(--action-text,white)}.option.ok .key{background:var(--ok);color:white}.option.no .key{background:var(--bad);color:white}
+.option.sel .key{background:var(--action-fill,var(--brand));color:var(--action-text,white)}
 .workspace>.stat-row{margin:0!important;gap:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:17px 0}
 .workspace .stat{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0 24px;display:flex;flex-direction:column-reverse;gap:4px}
 .workspace .stat+.stat{border-left:1px solid var(--line)}
@@ -1175,7 +1176,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.13';
+  const APP_VERSION = 'v2026.12.19';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -1317,7 +1318,7 @@ const QuizCore = (function(){
       stats: { answered: 0, correct: 0, sessions: [] },
       daily: { date: '', count: 0, correct: 0 },
       view: 'practice',
-      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', includeWrong: false, dailyGoal: 30 },
+      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', includeWrong: false, dailyGoal: 30, dailyRound: 10 },
       session: null,
       wrongFilter: 'active',
       wrongCollapsed: [],
@@ -1473,7 +1474,7 @@ const QuizCore = (function(){
   function startFromSetup() {
     if (state.setup.scope === 'daily-cycle') {
       const daily = dailyStats();
-      const size = Math.min(DAILY_CYCLE_SIZE, daily.leftToday);
+      const size = Math.min(dailyRoundForBank(state.setup.dailyRound), daily.leftToday);
       if (!size) { state.session = null; render(); toast('今日动态循环已完成'); return; }
       const pending = daily.pending.slice(0,size);
       const freshSlots = Math.min(size - pending.length, Math.max(0,daily.goal - daily.introduced));
@@ -1495,7 +1496,6 @@ const QuizCore = (function(){
   }
 
   /* ---------- 每日任务 ---------- */
-  const DAILY_CYCLE_SIZE = 10;
   function todayKey(now) {
     const d = new Date(now);
     const p = n => (n < 10 ? '0' : '') + n;
@@ -1520,6 +1520,13 @@ const QuizCore = (function(){
     const n = Number(value);
     const goal = value != null && value !== '' && Number.isFinite(n) ? Math.trunc(n) : 30;
     return Math.min(state.bank.length, Math.max(1, goal));
+  }
+
+  /* 每轮题数：默认 10，不能超过每日题量 */
+  function dailyRoundForBank(value) {
+    const n = Number(value);
+    const round = value != null && value !== '' && Number.isFinite(n) ? Math.trunc(n) : 10;
+    return Math.min(Math.max(1, round), dailyGoalForBank(state.setup.dailyGoal));
   }
 
   function dailyStats() {
@@ -1553,6 +1560,7 @@ const QuizCore = (function(){
       leftToday: Math.max(0, goal - done),
       donePct: goal ? Math.min(100, Math.floor(done * 100 / goal)) : 0,
       total: total,
+      round: dailyRoundForBank(state.setup.dailyRound),
       mastered: mastered,
       masteredPct: total ? Math.round((mastered / total) * 100) : 0,
       rate: rate,
@@ -1667,7 +1675,7 @@ const QuizCore = (function(){
     const scopedTotal = scoped.length;
     const scopedUnseen = scoped.filter(q => !state.progress[q.id]).length;
     const countNum = roundSize(scopedTotal);
-    const nextCount = daily.cycle ? Math.min(DAILY_CYCLE_SIZE,daily.leftToday) : countNum;
+    const nextCount = daily.cycle ? Math.min(daily.round,daily.leftToday) : countNum;
     const now = Date.now();
     const dueInScope = scoped.filter(q => C.needsReview(state.wrongBook[q.id], now)).length;
     const plannedWrong = Math.min(dueInScope, Math.max(1, Math.round(countNum * 0.3)));
@@ -1698,6 +1706,8 @@ const QuizCore = (function(){
         <details class="goal-settings"><summary>调整学习目标</summary>
           <label>每日题量 <input class="mini-input" type="number" min="${daily.total ? 1 : 0}" max="${daily.total}" value="${daily.goal}" data-act="set-goal"${daily.total ? '' : ' disabled'}></label>
           <span class="tiny">当前题库每日最多 ${daily.total} 题</span>
+          <label>每轮题数 <input class="mini-input" type="number" min="1" max="${daily.goal}" value="${daily.round}" data-act="set-round"${daily.total ? '' : ' disabled'}></label>
+          <span class="tiny">每轮抽 ${daily.round} 题，最多 ${daily.goal} 题（每日题量）</span>
           <label>按天数规划 <input class="mini-input" type="number" min="1" max="3650" placeholder="天数" data-act="set-days"${daily.total ? '' : ' disabled'}></label>
           <p>已掌握 ${daily.mastered} / ${daily.total} 题，按当前进度预计还需 ${daily.daysLeft} 天。</p>
         </details>
@@ -1757,7 +1767,7 @@ const QuizCore = (function(){
         </label>` : ''}
 
         <div class="setup-actions">
-          <p class="hint">${daily.cycle ? `今日目标 ${daily.goal} 题，每 ${DAILY_CYCLE_SIZE} 题一个小循环。没记住的优先，其次是不确定的，空位补新题。` : scopeHint}</p>
+          <p class="hint">${daily.cycle ? `今日目标 ${daily.goal} 题，每 ${daily.round} 题一个小循环（可在「调整学习目标」里改）。没记住的优先，其次是不确定的，空位补新题。` : scopeHint}</p>
           <button class="btn btn-primary" data-act="start"${nextCount ? '' : ' disabled'}>${daily.cycle && !nextCount ? '今日目标已完成' : '开始本轮 · ' + nextCount + ' 题'}</button>
         </div>
       </div>
@@ -2831,6 +2841,16 @@ const QuizCore = (function(){
         return;
       }
       state.setup.dailyGoal = dailyGoalForBank(el.valueAsNumber);
+      state.setup.dailyRound = dailyRoundForBank(state.setup.dailyRound);
+      save(); render();
+      return;
+    }
+    if (act === 'set-round') {
+      if (!Number.isFinite(el.valueAsNumber)) {
+        el.value = dailyRoundForBank(state.setup.dailyRound);
+        return;
+      }
+      state.setup.dailyRound = Math.min(Math.max(1, Math.trunc(el.valueAsNumber)), dailyGoalForBank(state.setup.dailyGoal));
       save(); render();
       return;
     }
@@ -2853,7 +2873,10 @@ const QuizCore = (function(){
     } else if (act === 'set-count-input') {
       const n = scopeQuestions(state.setup.scope).length;
       const v = Math.max(1, Math.min(parseInt(el.value, 10) || 10, n || 1));
-      if (state.setup.scope === 'daily-cycle') state.setup.dailyGoal = dailyGoalForBank(v);
+      if (state.setup.scope === 'daily-cycle') {
+        state.setup.dailyGoal = dailyGoalForBank(v);
+        state.setup.dailyRound = dailyRoundForBank(state.setup.dailyRound);
+      }
       else state.setup.count = v;
       save(); render();
     } else if (act === 'toggle-include-wrong') {
