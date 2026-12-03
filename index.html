@@ -613,7 +613,10 @@ const QuizCore = (function(){
     const wrongIds = new Set(pickedWrong.map(q => q.id));
     const rest = pool.filter(q => !wrongIds.has(q.id));
     const need = count - pickedWrong.length;
-    const unseen = rest.filter(q => !progress[q.id]);
+    // 未做过的题先打乱再取，避免每次都从题库开头连续抽（随机模式）
+    const unseen = cfg.order === 'sequence'
+      ? rest.filter(q => !progress[q.id])
+      : shuffle(rest.filter(q => !progress[q.id]));
     const seen = rest.filter(q => progress[q.id])
       .sort((a, b) => (progress[a.id].lastAt || 0) - (progress[b.id].lastAt || 0));
     let picked = unseen.slice(0, need);
@@ -728,7 +731,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.02';
+  const APP_VERSION = 'v2026.12.04';
 
   let state = null;
   let toastTimer = 0;
@@ -1485,7 +1488,10 @@ const QuizCore = (function(){
             <button class="chip${filter === 'mastered' ? ' on' : ''}" data-act="wrong-filter" data-filter="mastered">已掌握 ${mastered.length}</button>
             <button class="chip${filter === 'all' ? ' on' : ''}" data-act="wrong-filter" data-filter="all">全部 ${all.length}</button>
           </div>
-          <button class="btn btn-primary btn-sm" data-act="practice-wrong"${active.length ? '' : ' disabled'}>按复习优先度练一遍</button>
+          <div class="row">
+            <button class="btn btn-sm" data-act="export-wrong"${all.length ? '' : ' disabled'}>导出错题本</button>
+            <button class="btn btn-primary btn-sm" style="margin-left:10px" data-act="practice-wrong"${active.length ? '' : ' disabled'}>按复习优先度练一遍</button>
+          </div>
         </div>
         <div class="divider" style="margin:0"></div>
         ${groups.length
@@ -1738,6 +1744,17 @@ const QuizCore = (function(){
     };
   }
 
+  /* 错题本页专用：只导出当前题库的错题（格式与学习记录一致，可直接导入恢复） */
+  function buildWrongBookExport() {
+    const data = buildProgressExport();
+    const cur = {};
+    Object.keys(state.wrongBook || {}).forEach(qid => {
+      if (byId.has(qid)) cur[qid] = state.wrongBook[qid];
+    });
+    data.wrongBook = cur;
+    return data;
+  }
+
   function applyProgressImport(data) {
     if (!data || data.kind !== 'progress') {
       toast('这不是学习记录文件（需要 kind=progress）');
@@ -1970,6 +1987,15 @@ const QuizCore = (function(){
     if (act === 'export-progress') {
       download('quiz-progress.json', JSON.stringify(buildProgressExport(), null, 2));
       toast('学习记录已导出（错题 ' + Object.keys(state.wrongBook || {}).length + ' 条）');
+      return;
+    }
+    if (act === 'export-wrong') {
+      const data = buildWrongBookExport();
+      const n = Object.keys(data.wrongBook).length;
+      if (!n) { toast('当前题库还没有错题'); return; }
+      const day = new Date().toISOString().slice(0, 10);
+      download('错题本-' + day + '.json', JSON.stringify(data, null, 2));
+      toast('已导出当前题库的错题 ' + n + ' 条');
       return;
     }
     if (act === 'backup') {
