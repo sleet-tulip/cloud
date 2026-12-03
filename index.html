@@ -7,8 +7,10 @@
 <style>
 :root{
   --bg:#f3f5fa; --card:#ffffff; --ink:#1b2233; --muted:#697288; --line:#e5e9f2;
-  --brand:#4f63ff; --brand-soft:#eef0ff; --ok:#0f9d58; --ok-soft:#e7f7ee;
-  --bad:#e04b3c; --bad-soft:#fdecea; --warn:#d98a00; --warn-soft:#fff6e5;
+  --brand:#4f63ff; --brand-soft:#eef0ff; --ok:#1a9e5c; --ok-soft:#e8f6ee;
+  --bad:#d9503f; --bad-soft:#fdeceb; --warn:#d98a00; --warn-soft:#fff6e5;
+  --ok-opt:#e2f5ea; --ok-edge:#2f9e63;
+  --bad-opt:#fee9e6; --bad-edge:#d9503f;
   --shadow:0 1px 2px rgba(20,28,50,.05), 0 8px 24px -12px rgba(20,28,50,.18);
   --radius:16px;
 }
@@ -139,14 +141,14 @@ main{max-width:900px;margin:0 auto;padding:22px 20px 80px}
 }
 .option.sel{border-color:var(--brand);background:var(--brand-soft)}
 .option.sel .key{background:var(--brand);color:#fff}
-.option.ok{border-color:var(--ok);background:var(--ok-soft)}
-.option.ok .key{background:var(--ok);color:#fff}
-.option.no{border-color:var(--bad);background:var(--bad-soft)}
-.option.no .key{background:var(--bad);color:#fff}
+.option.ok{border-color:var(--ok-edge);background:var(--ok-opt)}
+.option.ok .key{background:var(--ok-edge);color:#fff}
+.option.no{border-color:var(--bad-edge);background:var(--bad-opt)}
+.option.no .key{background:var(--bad-edge);color:#fff}
 .option[disabled]{cursor:default}
 .feedback{margin-top:16px;border-radius:12px;padding:14px 16px;border:1px solid var(--line);background:#fafbfe}
-.feedback.ok{background:var(--ok-soft);border-color:#bfe6cf}
-.feedback.no{background:var(--bad-soft);border-color:#f3cbc6}
+.feedback.ok{background:var(--ok-soft);border-color:#8fd9b0}
+.feedback.no{background:var(--bad-soft);border-color:#f0a89f}
 .fb-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;margin-bottom:6px}
 .fb-head.ok{color:#0b7c46}.fb-head.no{color:#b8362a}
 .fb-line{font-size:13.5px;color:#3b4358;margin-top:2px}
@@ -388,8 +390,10 @@ main{padding-top:32px}
 .study-advice .tiny{color:var(--advice-text,#785711);margin-top:6px}
 :root[data-appearance=dark]{
   color-scheme:dark;--bg:#16181d;--card:#202329;--ink:#ebedf2;--muted:#b0b6c2;--line:#3a3f49;
-  --surface:#292d35;--surface-hover:#323743;--ok:#80d5a6;--ok-soft:#20372d;
-  --bad:#ff9d96;--bad-soft:#422a2c;--warn:#edc576;--warn-soft:#373024;--advice-text:#eacb8c;
+  --surface:#292d35;--surface-hover:#323743;--ok:#80d5a6;--ok-soft:#1e3529;
+  --bad:#ff9d96;--bad-soft:#3d2628;--warn:#edc576;--warn-soft:#373024;--advice-text:#eacb8c;
+  --ok-opt:#1c3327;--ok-edge:#5fbf8c;
+  --bad-opt:#3a2426;--bad-edge:#e68a82;
   --brand-soft:color-mix(in srgb,var(--brand) 17%,var(--card));--brand-ink:color-mix(in srgb,var(--brand) 33%,white);
   --brand-line:color-mix(in srgb,var(--brand) 38%,#68707d);--hero:color-mix(in srgb,var(--brand) 23%,#191d2a);
   --shadow:0 3px 12px -9px #000a;
@@ -1173,7 +1177,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.11';
+  const APP_VERSION = 'v2026.12.13';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
