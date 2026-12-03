@@ -1471,12 +1471,31 @@ const QuizCore = (function(){
   }
 
   function startFromSetup() {
+    if (state.setup.scope === 'daily-cycle') {
+      const daily = dailyStats();
+      const size = Math.min(DAILY_CYCLE_SIZE, daily.leftToday);
+      if (!size) { state.session = null; render(); toast('今日动态循环已完成'); return; }
+      const pending = daily.pending.slice(0,size);
+      const freshSlots = Math.min(size - pending.length, Math.max(0,daily.goal - daily.introduced));
+      const pool = pending.slice();
+      if (freshSlots) {
+        const candidates = state.bank.filter(q => !daily.todayIds.has(q.id));
+        const unseen = candidates.filter(q => !state.progress[q.id]);
+        const older = candidates.filter(q => state.progress[q.id])
+          .sort((a,b) => state.progress[a.id].lastAt - state.progress[b.id].lastAt);
+        const ordered = state.setup.order === 'random' ? C.shuffle(unseen) : unseen;
+        pool.push(...ordered.concat(older).slice(0,freshSlots));
+      }
+      startSession(pool,'cycle',{wrongIds:pending.map(q => q.id)});
+      return;
+    }
     const res = buildPool();
     if (!res.pool.length) { state.session = null; render(); toast('这个范围里没有可练的题目，可以换个范围'); return; }
     startSession(res.pool, 'practice', res);
   }
 
   /* ---------- 每日任务 ---------- */
+  const DAILY_CYCLE_SIZE = 10;
   function todayKey(now) {
     const d = new Date(now);
     const p = n => (n < 10 ? '0' : '') + n;
@@ -1506,10 +1525,19 @@ const QuizCore = (function(){
   function dailyStats() {
     const now = Date.now();
     const dayStart = new Date(now).setHours(0,0,0,0);
-    const done = state.bank.filter(q => {
+    const today = state.bank.filter(q => {
       const lastAt = state.progress[q.id]?.lastAt;
       return lastAt >= dayStart && lastAt <= now;
-    }).length;
+    });
+    const todayIds = new Set(today.map(q => q.id));
+    const pending = today.filter(q => state.progress[q.id].lastResult === 'wrong');
+    function isUnsure(q) {
+      return (state.progress[q.id].lastRating || state.wrongBook[q.id]?.lastRating) === 'unsure';
+    }
+    pending.sort((a,b) => Number(isUnsure(a)) - Number(isUnsure(b)) ||
+      state.progress[a.id].lastAt - state.progress[b.id].lastAt);
+    const cycle = state.setup.scope === 'daily-cycle';
+    const done = cycle ? today.length - pending.length : today.length;
     const goal = dailyGoalForBank(state.setup.dailyGoal);
     const total = state.bank.length;
     const mastered = countMastered();
@@ -1520,6 +1548,7 @@ const QuizCore = (function(){
     const daysLeft = remaining > 0 ? Math.ceil(remaining / perDay) : 0;
     return {
       done: done,
+      cycle, pending, todayIds, introduced:today.length,
       goal: goal,
       leftToday: Math.max(0, goal - done),
       donePct: goal ? Math.min(100, Math.floor(done * 100 / goal)) : 0,
@@ -1538,6 +1567,7 @@ const QuizCore = (function(){
     p.count = (p.count || 0) + 1;
     p.lastAt = now;
     p.lastResult = isCorrect ? 'correct' : 'wrong';
+    p.lastRating = isCorrect ? 'remembered' : (state.wrongBook[qid]?.lastRating || 'forgot');
     state.progress[qid] = p;
 
     const day = todayKey(now);
@@ -1637,6 +1667,7 @@ const QuizCore = (function(){
     const scopedTotal = scoped.length;
     const scopedUnseen = scoped.filter(q => !state.progress[q.id]).length;
     const countNum = roundSize(scopedTotal);
+    const nextCount = daily.cycle ? Math.min(DAILY_CYCLE_SIZE,daily.leftToday) : countNum;
     const now = Date.now();
     const dueInScope = scoped.filter(q => C.needsReview(state.wrongBook[q.id], now)).length;
     const plannedWrong = Math.min(dueInScope, Math.max(1, Math.round(countNum * 0.3)));
@@ -1660,10 +1691,10 @@ const QuizCore = (function(){
       <div class="card pad daily-card">
         <h3>今日学习总览</h3>
         <div class="goal-dial${daily.donePct === 0 ? ' is-empty' : ''}" style="--done:${daily.donePct}%" role="img" aria-label="今日已完成 ${daily.done} 题，目标 ${daily.goal} 题">
-          <div><b>${daily.donePct}%</b><span>已练 ${daily.done} / ${daily.goal} 题</span></div>
+          <div><b>${daily.donePct}%</b><span>${daily.cycle ? '已记住' : '已练'} ${daily.done} / ${daily.goal} 题</span></div>
         </div>
         <div><p class="daily-remaining">${daily.leftToday ? '今天还需练 ' + daily.leftToday + ' 题' : daily.goal ? '今日目标已完成' : '当前题库为空'}</p>
-          <p class="daily-overview-note">按当前题库统计，同一道题当天只计一次。</p></div>
+          <p class="daily-overview-note">${daily.cycle ? '按今天最近一次作答统计，答对或自评记住即计入。' : '按当前题库统计，同一道题当天只计一次。'}</p></div>
         <details class="goal-settings"><summary>调整学习目标</summary>
           <label>每日题量 <input class="mini-input" type="number" min="${daily.total ? 1 : 0}" max="${daily.total}" value="${daily.goal}" data-act="set-goal"${daily.total ? '' : ' disabled'}></label>
           <span class="tiny">当前题库每日最多 ${daily.total} 题</span>
@@ -1686,19 +1717,20 @@ const QuizCore = (function(){
           <div class="field">
             <label for="scope-select">练习范围</label>
             <select id="scope-select" data-act="set-scope">
-              <option value="all"${cfg.scope === 'all' ? ' selected' : ''}>全部题目（${state.bank.length} 题）</option>
+              <option value="all"${cfg.scope === 'all' || daily.cycle ? ' selected' : ''}>全部题目（${state.bank.length} 题）</option>
               <option value="wrong"${cfg.scope === 'wrong' ? ' selected' : ''}>只练到期错题（${wrongN} 题）</option>
               ${opts}
             </select>
           </div>
           <div class="field">
-            <label for="count-input">每轮题量</label>
+            <label for="count-input">${daily.cycle ? '目标题量' : '每轮题量'}</label>
             <div class="count-row">
-              <input type="number" id="count-input" inputmode="numeric" min="1" max="${scopedTotal || 1}" value="${countNum}" data-act="set-count-input">
-              <button class="chip${cfg.count === '10' || cfg.count === 10 ? ' on' : ''}" data-act="set-count" data-count="10">10</button>
-              <button class="chip${cfg.count === '20' || cfg.count === 20 ? ' on' : ''}" data-act="set-count" data-count="20">20</button>
-              <button class="chip${cfg.count === '50' || cfg.count === 50 ? ' on' : ''}" data-act="set-count" data-count="50">50</button>
-              <button class="chip${cfg.count === 'all' ? ' on' : ''}" data-act="set-count" data-count="all">全部</button>
+              <input type="number" id="count-input" inputmode="numeric" min="1" max="${scopedTotal || 1}" value="${daily.cycle ? daily.goal : countNum}" data-act="set-count-input">
+              ${['10','20','50','all','daily'].map(value => {
+                const active = daily.cycle ? value === 'daily' : String(cfg.count) === value;
+                const label = value === 'all' ? '全部' : value === 'daily' ? '每日目标' : value;
+                return `<button class="chip${active ? ' on' : ''}" aria-pressed="${active}" data-act="set-count" data-count="${value}">${label}</button>`;
+              }).join('')}
               <span class="hint">最多 ${scopedTotal} 题</span>
             </div>
           </div>
@@ -1713,7 +1745,7 @@ const QuizCore = (function(){
 
         <div class="divider"></div>
 
-        ${cfg.scope !== 'wrong' ? `<label class="switch-row">
+        ${cfg.scope !== 'wrong' && !daily.cycle ? `<label class="switch-row">
           <span class="switch">
             <input type="checkbox" data-act="toggle-include-wrong"${cfg.includeWrong ? ' checked' : ''}>
             <i></i>
@@ -1725,8 +1757,8 @@ const QuizCore = (function(){
         </label>` : ''}
 
         <div class="setup-actions">
-          <p class="hint">${scopeHint}</p>
-          <button class="btn btn-primary" data-act="start"${scopedTotal ? '' : ' disabled'}>开始本轮 · ${countNum} 题</button>
+          <p class="hint">${daily.cycle ? `今日目标 ${daily.goal} 题，每 ${DAILY_CYCLE_SIZE} 题一个小循环。没记住的优先，其次是不确定的，空位补新题。` : scopeHint}</p>
+          <button class="btn btn-primary" data-act="start"${nextCount ? '' : ' disabled'}>${daily.cycle && !nextCount ? '今日目标已完成' : '开始本轮 · ' + nextCount + ' 题'}</button>
         </div>
       </div>
 
@@ -1919,9 +1951,9 @@ const QuizCore = (function(){
         <div class="result-info">
           <h2>${rate >= 90 ? '非常稳，继续保持' : rate >= 70 ? '不错，再补几个薄弱点' : rate >= 40 ? '有进步空间，重点看错题' : '别灰心，错题就是复习清单'}</h2>
           <div class="score-num">答对 <b>${correct}</b> / ${total} 题 · 用时 ${C.fmtDuration(dur)}</div>
-          <p class="hint">今日已练 ${daily.done} / ${daily.goal} 题 · ${daily.leftToday ? '还需练 ' + daily.leftToday + ' 题' : '今日目标已完成'}</p>
+          <p class="hint">今日${daily.cycle ? '已记住' : '已练'} ${daily.done} / ${daily.goal} 题 · ${daily.leftToday ? '还需练 ' + daily.leftToday + ' 题' : '今日目标已完成'}</p>
           <div class="row" style="margin-top:16px">
-            <button class="btn btn-primary" data-act="again">${s.mode === 'review' ? '重做本组错题' : '开始下一轮'}</button>
+            <button class="btn btn-primary" data-act="again"${s.mode === 'cycle' && !daily.leftToday ? ' disabled' : ''}>${s.mode === 'review' ? '重做本组错题' : s.mode === 'cycle' && !daily.leftToday ? '今日目标已完成' : '开始下一轮'}</button>
             <button class="btn" data-act="nav" data-view="wrong">去错题本</button>
             <button class="btn btn-ghost" data-act="back-setup">调整设置</button>
           </div>
@@ -2522,7 +2554,12 @@ const QuizCore = (function(){
     }
     if (act === 'start') { startFromSetup(); return; }
     if (act === 'set-count') {
-      state.setup.count = el.dataset.count === 'all' ? 'all' : (parseInt(el.dataset.count, 10) || 10);
+      if (el.dataset.count === 'daily') {
+        state.setup.scope = 'daily-cycle';
+      } else {
+        if (state.setup.scope === 'daily-cycle') state.setup.scope = 'all';
+        state.setup.count = el.dataset.count === 'all' ? 'all' : (parseInt(el.dataset.count, 10) || 10);
+      }
       save(); render();
       return;
     }
@@ -2816,7 +2853,8 @@ const QuizCore = (function(){
     } else if (act === 'set-count-input') {
       const n = scopeQuestions(state.setup.scope).length;
       const v = Math.max(1, Math.min(parseInt(el.value, 10) || 10, n || 1));
-      state.setup.count = v;
+      if (state.setup.scope === 'daily-cycle') state.setup.dailyGoal = dailyGoalForBank(v);
+      else state.setup.count = v;
       save(); render();
     } else if (act === 'toggle-include-wrong') {
       state.setup.includeWrong = !!el.checked;
