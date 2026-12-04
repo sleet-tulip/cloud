@@ -1176,7 +1176,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.20';
+  const APP_VERSION = 'v2026.12.21';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -2920,12 +2920,23 @@ const QuizCore = (function(){
     const dy = t.clientY - touchStartY;
     if (Math.abs(dx) < 60) return;                 // 位移太小，当点击
     if (Math.abs(dx) < Math.abs(dy) * 1.4) return; // 更像上下滚动
-    // 答题页内：左右滑动切换上一题 / 下一题
+    // 答题页内：右滑=确认答案/上一题，左滑=下一题
     if (state.view === 'practice' && state.session && document.querySelector('.q-text')) {
+      const s = state.session;
+      const q = s.pool[s.index];
       if (dx > 0) {
-        if (state.session.index > 0) prevQuestion();
+        if (!s.submitted && !s.revealed) {
+          // 未确认作答：右滑视为确认
+          if (q.type === 'short') { s.revealed = true; render(); }
+          else if (!s.selected.length) toast('先选一个选项');
+          else submitAnswer();
+        } else if (!s.submitted) {
+          toast('请先点「记住了 / 不确定 / 没记住」自评');
+        } else if (s.index > 0) {
+          prevQuestion();
+        }
       } else if (dx < 0) {
-        if (state.session.submitted || state.session.revealed) nextQuestion();
+        if (s.submitted || s.revealed) nextQuestion();
         else toast('先作答再滑到下一题');
       }
       return;
