@@ -1176,7 +1176,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.19';
+  const APP_VERSION = 'v2026.12.20';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -1620,6 +1620,16 @@ const QuizCore = (function(){
     s.lastRating = rating || (correct ? 'remembered' : 'forgot');
     s.answers.push({ q, selected: [], correct: res.isCorrect });
     save();
+    render();
+  }
+
+  function prevQuestion() {
+    const s = state.session;
+    if (!s || s.index <= 0) return;
+    s.index--;
+    s.selected = [];
+    s.submitted = false;
+    s.revealed = false;
     render();
   }
 
@@ -2599,16 +2609,7 @@ const QuizCore = (function(){
     if (act === 'short-ok') { submitShort(true, 'remembered'); return; }
     if (act === 'short-no') { submitShort(false, 'forgot'); return; }
     if (act === 'short-unsure') { submitShort(false, 'unsure'); return; }
-    if (act === 'prev') {
-      const s = state.session;
-      if (!s || s.index <= 0) return;
-      s.index--;
-      s.selected = [];
-      s.submitted = false;
-      s.revealed = false;
-      render();
-      return;
-    }
+    if (act === 'prev') { prevQuestion(); return; }
     if (act === 'next') { nextQuestion(); return; }
     if (act === 'quit-session') {
       if (!window.confirm('结束本轮练习？已作答的题目都会计入统计。')) return;
@@ -2919,6 +2920,16 @@ const QuizCore = (function(){
     const dy = t.clientY - touchStartY;
     if (Math.abs(dx) < 60) return;                 // 位移太小，当点击
     if (Math.abs(dx) < Math.abs(dy) * 1.4) return; // 更像上下滚动
+    // 答题页内：左右滑动切换上一题 / 下一题
+    if (state.view === 'practice' && state.session && document.querySelector('.q-text')) {
+      if (dx > 0) {
+        if (state.session.index > 0) prevQuestion();
+      } else if (dx < 0) {
+        if (state.session.submitted || state.session.revealed) nextQuestion();
+        else toast('先作答再滑到下一题');
+      }
+      return;
+    }
     const idx = VIEW_ORDER.indexOf(state.view);
     if (idx < 0) return;
     if (dx < 0 && idx < VIEW_ORDER.length - 1) {
