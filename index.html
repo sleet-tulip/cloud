@@ -1176,7 +1176,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.25';
+  const APP_VERSION = 'v2026.12.26';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -2927,15 +2927,16 @@ const QuizCore = (function(){
       if (dx > 0) {
         if (s.index > 0) prevQuestion();
       } else if (dx < 0) {
-        if (!s.submitted && !s.revealed) {
-          // 未确认作答：直接从左向右滑不再提示，自动提交
-          if (q.type === 'short') { s.revealed = true; render(); }
-          else if (!s.selected.length) toast('先选一个选项');
-          else submitAnswer();
-        } else if (!s.submitted) {
-          toast('请先点「记住了 / 不确定 / 没记住」自评');
-        } else {
+        // 已经答过（含返回上一题后的“回看中”）→ 直接下一题
+        const reviewing = !!(s.answers && s.answers[s.index]);
+        if (reviewing || s.submitted || s.revealed) {
           nextQuestion();
+        } else if (q.type === 'short') {
+          s.revealed = true; render();
+        } else if (!s.selected.length) {
+          toast('先选一个选项');
+        } else {
+          submitAnswer();
         }
       }
       return;
