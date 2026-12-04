@@ -1176,7 +1176,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.24';
+  const APP_VERSION = 'v2026.12.25';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -2564,12 +2564,6 @@ const QuizCore = (function(){
 
   /* ---------- 事件 ---------- */
   document.addEventListener('click', function (e) {
-    // 手指刚做过横向滑动：紧随其后的点击（如落在“查看参考答案”上）是误触
-    if (Date.now() - swipeGuard < 350) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const act = el.dataset.act;
@@ -2896,7 +2890,6 @@ const QuizCore = (function(){
   let touchStartX = 0;
   let touchStartY = 0;
   let touchTracking = false;
-  let swipeGuard = 0;   // 刚完成滑动的时刻，用来吃掉随之而来的误触点击
 
   function inFormField(el) {
     if (!el || !el.closest) return false;
@@ -2908,21 +2901,14 @@ const QuizCore = (function(){
       touchTracking = false;
       return;
     }
-    // 靠近左边缘的右滑留给浏览器的返回手势，不抢（收到 16px 以内）
-    if (e.touches[0].clientX < 16) {
+    // 靠近左边缘的右滑留给浏览器的返回手势，不抢
+    if (e.touches[0].clientX < 24) {
       touchTracking = false;
       return;
     }
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
     touchTracking = true;
-  }, { passive: true });
-
-  document.addEventListener('touchmove', function (e) {
-    if (!touchTracking) return;
-    const t = e.touches && e.touches[0];
-    if (!t) return;
-    if (Math.abs(t.clientX - touchStartX) > 15) swipeGuard = Date.now();
   }, { passive: true });
 
   document.addEventListener('touchend', function (e) {
@@ -2932,16 +2918,17 @@ const QuizCore = (function(){
     if (!t) return;
     const dx = t.clientX - touchStartX;
     const dy = t.clientY - touchStartY;
-    if (Math.abs(dx) < 45) return;                 // 位移太小，当点击
+    if (Math.abs(dx) < 60) return;                 // 位移太小，当点击
     if (Math.abs(dx) < Math.abs(dy) * 1.4) return; // 更像上下滚动
-    swipeGuard = Date.now();                       // 滑动后的点击是误触
-    // 答题页内：右滑=提交答案/下一题，左滑=上一题
+    // 答题页内：右滑=上一题，左滑=自动提交/下一题
     if (state.view === 'practice' && state.session && document.querySelector('.q-text')) {
       const s = state.session;
       const q = s.pool[s.index];
       if (dx > 0) {
-        // 右滑：未确认作答时提交答案；已提交时切下一题
+        if (s.index > 0) prevQuestion();
+      } else if (dx < 0) {
         if (!s.submitted && !s.revealed) {
+          // 未确认作答：直接从左向右滑不再提示，自动提交
           if (q.type === 'short') { s.revealed = true; render(); }
           else if (!s.selected.length) toast('先选一个选项');
           else submitAnswer();
@@ -2950,9 +2937,6 @@ const QuizCore = (function(){
         } else {
           nextQuestion();
         }
-      } else if (dx < 0) {
-        // 左滑：只做一件事，返回上一题
-        prevQuestion();
       }
       return;
     }
