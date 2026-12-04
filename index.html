@@ -147,6 +147,11 @@ main{max-width:900px;margin:0 auto;padding:22px 20px 80px}
 .option.no{border-color:var(--bad-edge);background:var(--bad-opt)}
 .option.no .key{background:var(--bad);color:#fff}
 .option[disabled]{cursor:default}
+.idk-btn{
+  display:block;width:100%;margin-top:10px;padding:9px 14px;border:1px dashed var(--line);
+  border-radius:11px;background:transparent;color:var(--muted);font-size:13px;transition:.15s;
+}
+.idk-btn:hover{border-color:#c2c8da;color:var(--ink);background:#fafbff}
 .feedback{margin-top:16px;border-radius:12px;padding:14px 16px;border:1px solid var(--line);background:#fafbfe}
 .feedback.ok{background:var(--ok-soft);border-color:#a9e4c7}
 .feedback.no{background:var(--bad-soft);border-color:#f7b9af}
@@ -1176,7 +1181,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.30';
+  const APP_VERSION = 'v2026.12.32';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -1586,13 +1591,15 @@ const QuizCore = (function(){
     if (isCorrect) state.daily.correct++;
   }
 
-  function submitAnswer() {
+  function submitAnswer(forceWrong) {
     const s = state.session;
     if (!s || s.submitted) return;
     const q = s.pool[s.index];
-    if (!s.selected.length) { toast('先选一个答案'); return; }
+    if (!forceWrong && !s.selected.length) { toast('先选一个答案'); return; }
     const now = Date.now();
-    const res = C.applyAnswer(state.wrongBook, q, s.selected, now);
+    const res = forceWrong
+      ? C.applyAnswer(state.wrongBook, q, [], now, false, 'forgot')
+      : C.applyAnswer(state.wrongBook, q, s.selected, now);
     state.wrongBook = res.book;
     recordProgress(q.id, res.isCorrect, now);
     state.stats.answered++;
@@ -1850,6 +1857,8 @@ const QuizCore = (function(){
 
         <div class="q-text">${esc(q.question)}</div>
         <div class="options">${optionsHtml}</div>
+
+        ${submitted ? '' : '<button class="idk-btn" data-act="idk">不会，直接看答案</button>'}
 
         ${feedback}
 
@@ -2602,6 +2611,12 @@ const QuizCore = (function(){
       return;
     }
     if (act === 'submit') { submitAnswer(); return; }
+    if (act === 'idk') {
+      const s = state.session;
+      if (!s || s.submitted) return;
+      submitAnswer(true);
+      return;
+    }
     if (act === 'reveal') {
       if (state.session) { state.session.revealed = true; render(); }
       return;
@@ -2934,7 +2949,8 @@ const QuizCore = (function(){
         } else if (q.type === 'short') {
           s.revealed = true; render();
         } else if (!s.selected.length) {
-          toast('先选一个选项');
+          // 什么也没选就左滑：视为「不会」，直接判错
+          submitAnswer(true);
         } else {
           submitAnswer();
         }
