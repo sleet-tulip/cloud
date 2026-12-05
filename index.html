@@ -151,12 +151,6 @@ main{max-width:900px;margin:0 auto;padding:22px 20px 80px}
 .exam-paper-card:hover{border-color:#c9d2f0;box-shadow:0 4px 14px rgba(77,107,254,.08)}
 .sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 10px}
 .sec-head b{font-size:17px}
-.exam-q .q-text{font-size:15.5px;font-weight:600;line-height:1.6;margin:8px 0 10px}
-.exam-opt{cursor:pointer}
-.exam-opt.on{border-color:var(--brand);background:#f5f7ff}
-.exam-opt.on .opt-idx{background:var(--brand);color:#fff}
-.exam-ta{width:100%;min-height:92px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;font:14px/1.6 inherit;resize:vertical;background:#fbfcff;margin-top:8px}
-.exam-ta:focus{outline:none;border-color:var(--brand)}
 .exam-score{font-size:44px;font-weight:800;line-height:1.1}
 .exam-pt{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13.5px}
 .exam-pt .mark{flex:none;width:18px;text-align:center}
@@ -1215,7 +1209,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.48';
+  const APP_VERSION = 'v2026.12.50';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -2288,8 +2282,35 @@ const QuizCore = (function(){
   }
 
   function examState() {
-    if (!state.exam) state.exam = { paperId: 0, answers: {}, submitted: false, result: null };
+    if (!state.exam) state.exam = { paperId: 0, wrongPaper: null, answers: {}, submitted: false, result: null };
     return state.exam;
+  }
+
+  function examCurrentPaper() {
+    const ex = examState();
+    if (ex.wrongPaper) return ex.wrongPaper;
+    return examPapers().find(x => x.id === ex.paperId) || null;
+  }
+
+  /* 错题专场：把到复习时间的错题按题型组卷 */
+  function examStartWrong() {
+    const now = Date.now();
+    const list = state.bank.filter(q => {
+      const rec = state.wrongBook[q.id];
+      return !!rec && C.needsReview(rec, now);
+    });
+    if (!list.length) { toast('错题本里暂时没有到复习时间的题'); return; }
+    const singles = list.filter(q => q.type === 'single');
+    const multis = list.filter(q => q.type === 'multiple');
+    const shorts = list.filter(q => q.type === 'short');
+    const sections = [];
+    if (singles.length) sections.push({ type: 'single', name: '单选题', desc: '每题 0.5 分，共 ' + singles.length + ' 题', scorePer: 0.5, qs: singles.map(q => q.question) });
+    if (multis.length) sections.push({ type: 'multiple', name: '多选题', desc: '每题 1 分，共 ' + multis.length + ' 题', scorePer: 1, qs: multis.map(q => q.question) });
+    if (shorts.length) sections.push({ type: 'short', name: '简答题', desc: '每题 5 分，共 ' + shorts.length + ' 题', scorePer: 5, qs: shorts.map(q => q.question) });
+    const total = singles.length * 0.5 + multis.length * 1 + shorts.length * 5;
+    const paper = { id: 0, title: '错题专场', wrongMode: true, fullScore: Math.round(total * 10) / 10, sections };
+    state.exam = { paperId: 0, wrongPaper: paper, answers: {}, submitted: false, result: null };
+    render();
   }
 
   function examBigrams(t) {
@@ -2325,8 +2346,12 @@ const QuizCore = (function(){
     if (!examPapers().length) {
       return '<div class="card"><b>模拟考试</b><p class="hint">试卷数据未加载（exam-papers.json 缺失）。</p></div>';
     }
+    if (ex.wrongPaper) {
+      const paper = ex.wrongPaper;
+      return ex.submitted ? examResultHtml(paper) : examPaperHtml(paper);
+    }
     if (ex.paperId) {
-      const paper = examPapers().find(x => x.id === ex.paperId);
+      const paper = examCurrentPaper();
       if (!paper) { ex.paperId = 0; return viewExam(); }
       return ex.submitted ? examResultHtml(paper) : examPaperHtml(paper);
     }
@@ -2336,7 +2361,18 @@ const QuizCore = (function(){
   function examHomeHtml() {
     let html = '<div class="page-head"><h2>模拟考试</h2><span class="hint">5 套卷 · 每套 101 题 · 满分 100 分</span></div>';
     html += '<p class="hint" style="margin:6px 0 14px">单选题与多选题交卷即刻判分；名词解释、简答、叙述题按评分要点给分（同义表达可识别）。</p>';
-    examPapers().forEach(paper => {
+    const now = Date.now();
+    const wrongDue = state.bank.filter(q => {
+      const rec = state.wrongBook[q.id];
+      return !!rec && C.needsReview(rec, now);
+    }).length;
+    if (wrongDue > 0) {
+      html += '<div class="card exam-paper-card" data-act="exam-start-wrong" style="border-style:dashed">'
+        + '<div class="row" style="justify-content:space-between"><b>错题专场</b><span class="chip bad">' + wrongDue + ' 题到期</span></div>'
+        + '<div class="hint" style="margin-top:6px">只考错题本里到复习时间的题，按题型自动组卷，交卷后按要点判分。</div>'
+        + '</div>';
+    }
+    EXAM_PAPERS.forEach(paper => {
       const total = paper.sections.reduce((n, sec) => n + sec.qs.length, 0);
       html += '<div class="card exam-paper-card" data-act="exam-start" data-paper="' + paper.id + '">'
         + '<div class="row" style="justify-content:space-between"><b>' + esc(paper.title) + '</b><span class="chip">满分 100</span></div>'
@@ -2391,19 +2427,25 @@ const QuizCore = (function(){
         const key = si + '-' + ii;
         const base = si === 0 ? 0 : (si === 1 ? 80 : (si === 2 ? 90 : (si === 3 ? 95 : 99)));
         const no = base + ii + 1;
-        html += '<div class="card exam-q" id="exam-q-' + key + '">';
-        html += '<div class="hint">第 ' + no + ' 题 · ' + esc(sec.name) + ' · 每题 ' + sec.scorePer + ' 分</div>';
+        html += '<div class="card pad exam-q" id="exam-q-' + key + '">';
+        html += '<div class="q-meta">'
+          + '<span class="tiny muted">第 ' + no + ' 题</span>'
+          + '<span class="type-tag">' + esc(sec.name) + '</span>'
+          + '<span class="tiny muted" style="margin-left:auto">每题 ' + sec.scorePer + ' 分</span>'
+          + '</div>';
         html += '<div class="q-text">' + esc(q.question) + '</div>';
         if (sec.type === 'single' || sec.type === 'multiple') {
+          html += '<div class="options">';
           q.options.forEach((o, oi) => {
             const sel = ex.answers[key] || [];
             const letter = String.fromCharCode(65 + oi);
             const on = sel.indexOf(letter) >= 0;
-            html += '<div class="option exam-opt' + (on ? ' on' : '') + '" data-act="exam-pick" data-key="' + key + '" data-opt="' + letter + '">'
-              + '<span class="opt-idx">' + letter + '</span><span>' + esc(o) + '</span></div>';
+            html += '<button class="option' + (on ? ' sel' : '') + '" data-act="exam-pick" data-key="' + key + '" data-opt="' + letter + '">'
+              + '<span class="key">' + letter + '</span><span>' + esc(o) + '</span></button>';
           });
+          html += '</div>';
         } else {
-          html += '<textarea class="exam-ta" data-exam-ta="' + key + '" placeholder="写出你的答案要点…">' + esc(ex.answers[key] || '') + '</textarea>';
+          html += '<textarea data-exam-ta="' + key + '" placeholder="写出你的答案要点…">' + esc(ex.answers[key] || '') + '</textarea>';
         }
         html += '</div>';
       });
@@ -2417,7 +2459,8 @@ const QuizCore = (function(){
     const r = ex.result;
     if (!r) return examPaperHtml(paper);
     let html = '<div class="page-head"><h2>成绩单 · ' + esc(paper.title) + '</h2></div>';
-    html += '<div class="card"><div class="exam-score">' + r.total + '<span class="hint" style="font-size:16px"> / 100</span></div>';
+    const full = paper.fullScore || 100;
+    html += '<div class="card"><div class="exam-score">' + r.total + '<span class="hint" style="font-size:16px"> / ' + full + '</span></div>';
     html += '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">';
     r.secs.forEach(sec => {
       html += '<span class="chip sec-chip ' + (sec.got >= sec.full * 0.6 ? 'ok' : 'bad') + '">' + esc(sec.name) + ' ' + sec.got + '/' + sec.full + '</span>';
@@ -2457,7 +2500,7 @@ const QuizCore = (function(){
 
   function examPick(key, opt) {
     const ex = examState();
-    const paper = examPapers().find(x => x.id === ex.paperId);
+    const paper = examCurrentPaper();
     if (!paper) return;
     const si = parseInt(key.split('-')[0], 10);
     const sec = paper.sections[si];
@@ -2472,16 +2515,16 @@ const QuizCore = (function(){
     // 只更新该题选项样式，避免整页重绘
     const box = document.getElementById('exam-q-' + key);
     if (box) {
-      box.querySelectorAll('.exam-opt').forEach(el => {
+      box.querySelectorAll('.option').forEach(el => {
         const sel = ex.answers[key] || [];
-        el.classList.toggle('on', sel.indexOf(el.dataset.opt) >= 0);
+        el.classList.toggle('sel', sel.indexOf(el.dataset.opt) >= 0);
       });
     }
   }
 
   function examSubmit() {
     const ex = examState();
-    const paper = examPapers().find(x => x.id === ex.paperId);
+    const paper = examCurrentPaper();
     if (!paper || ex.submitted) return;
     // 从 DOM 同步大题输入（防止 input 事件遗漏）
     document.querySelectorAll('[data-exam-ta]').forEach(ta => {
@@ -2931,11 +2974,12 @@ const QuizCore = (function(){
       return;
     }
     if (act === 'exam-start') { examStart(parseInt(el.dataset.paper, 10)); return; }
+    if (act === 'exam-start-wrong') { examStartWrong(); return; }
     if (act === 'exam-pick') { examPick(el.dataset.key, el.dataset.opt); return; }
-    if (act === 'exam-home') { state.exam = { paperId: 0, answers: {}, submitted: false, result: null }; render(); return; }
+    if (act === 'exam-home') { state.exam = { paperId: 0, wrongPaper: null, answers: {}, submitted: false, result: null }; render(); return; }
     if (act === 'exam-submit') {
       const ex = examState();
-      if (ex.paperId && !ex.submitted) examSubmit();
+      if ((ex.paperId || ex.wrongPaper) && !ex.submitted) examSubmit();
       return;
     }
     if (act === 'start') { startFromSetup(); return; }
