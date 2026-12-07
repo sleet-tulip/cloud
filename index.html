@@ -583,6 +583,25 @@ const QuizCore = (function(){
     return copy;
   }
 
+  function pickWeighted(list, count, weightOf){
+    const pool = (list || []).slice();
+    const picked = [];
+    const n = Math.max(0, parseInt(count, 10) || 0);
+    while(picked.length < n && pool.length){
+      let total = 0;
+      for(const q of pool) total += Math.max(0, weightOf(q) || 0);
+      if(total <= 0){ picked.push.apply(picked, pool.splice(0, n - picked.length)); break; }
+      let r = Math.random() * total;
+      let idx = pool.length - 1;
+      for(let i = 0; i < pool.length; i++){
+        r -= Math.max(0, weightOf(pool[i]) || 0);
+        if(r < 0){ idx = i; break; }
+      }
+      picked.push(pool.splice(idx, 1)[0]);
+    }
+    return picked;
+  }
+
   function pickQuestions(bank, progress, book, cfg, now){
     progress = progress || {};
     book = book || {};
@@ -615,9 +634,19 @@ const QuizCore = (function(){
     const wrongIds = new Set(pickedWrong.map(q => q.id));
     const rest = pool.filter(q => !wrongIds.has(q.id));
     const need = count - pickedWrong.length;
-    const unseen = cfg.order === 'sequence'
-      ? rest.filter(q => !progress[q.id])
-      : shuffle(rest.filter(q => !progress[q.id]));
+    const unseenPool = rest.filter(q => !progress[q.id]);
+    const wOf = typeof cfg.weightOf === 'function' ? (q => Math.max(0, cfg.weightOf(q) || 1)) : null;
+    let unseen;
+    if(cfg.order === 'sequence'){
+      // 顺序模式：高权重章节优先排在前面（同权重内保持题库顺序）
+      unseen = wOf
+        ? unseenPool.slice().sort((a, b) => wOf(b) - wOf(a))
+        : unseenPool;
+    } else if(wOf){
+      unseen = pickWeighted(unseenPool, need, wOf);
+    } else {
+      unseen = shuffle(unseenPool);
+    }
     let picked = unseen.slice(0, need);
     if(picked.length < need){
       const dayAgo = now - 86400000;
@@ -744,7 +773,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.81';
+  const APP_VERSION = 'v2026.12.84';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -930,7 +959,7 @@ const QuizCore = (function(){
       stats: { answered: 0, correct: 0, sessions: [] },
       daily: { date: '', count: 0, correct: 0 },
       view: 'practice',
-      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', yikaobangOrder: 'sequence', includeWrong: true, allowChoice: true, allowShort: true, repeat: false, dailyGoal: 30, dailyRound: 10 },
+      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', yikaobangOrder: 'sequence', includeWrong: true, allowChoice: true, allowShort: true, repeat: false, chapterScope: 'default', customChapters: null, dailyGoal: 30, dailyRound: 10 },
       session: null,
       wrongFilter: 'active',
       wrongCollapsed: [],
@@ -1098,7 +1127,8 @@ const QuizCore = (function(){
       scope: cfg.scope,
       count,
       includeWrong: !!cfg.includeWrong,
-      order: practiceOrder()
+      order: practiceOrder(),
+      weightOf: questionWeight
     }, Date.now());
   }
 
@@ -1339,6 +1369,63 @@ const QuizCore = (function(){
     return q.type === 'short' ? allowShort : allowChoice;
   }
 
+  /* 章节筛选：默认只刷第 1-9、15-17 章，其余章节可自定义开启 */
+  const CHAPTER_DEFAULT = [
+    '第一章 绪论', '第二章 细胞的概念与分子基础', '第三章 细胞生物学的研究方法',
+    '第四章 细胞膜与物质的穿膜运输', '第五章 细胞的内膜系统与囊泡转运', '第六章 线粒体与细胞的能量转换',
+    '第七章 细胞骨架与细胞的运动', '第八章 细胞核', '第九章 细胞内遗传信息的传递及调控',
+    '第十五章 细胞分化', '第十六章 细胞衰老与细胞死亡', '第十七章 干细胞与组织的维持和再生'
+  ];
+  const CHAPTER_ALL = [
+    '第一章 绪论', '第二章 细胞的概念与分子基础', '第三章 细胞生物学的研究方法',
+    '第四章 细胞膜与物质的穿膜运输', '第五章 细胞的内膜系统与囊泡转运', '第六章 线粒体与细胞的能量转换',
+    '第七章 细胞骨架与细胞的运动', '第八章 细胞核', '第九章 细胞内遗传信息的传递及调控',
+    '第十章 细胞连接与细胞黏附', '第十一章 细胞微环境及其与细胞的相互作用', '第十二章 细胞通讯与细胞信号转导',
+    '第十三章 细胞分裂与细胞周期', '第十四章 生殖细胞与受精', '第十五章 细胞分化',
+    '第十六章 细胞衰老与细胞死亡', '第十七章 干细胞与组织的维持和再生', '第十八章 细胞工程'
+  ];
+
+  /* 加权章节：这些章出题概率更高 */
+  const CHAPTER_WEIGHT = {
+    '第一章 绪论': 2,
+    '第二章 细胞的概念与分子基础': 2,
+    '第四章 细胞膜与物质的穿膜运输': 2,
+    '第五章 细胞的内膜系统与囊泡转运': 2,
+    '第八章 细胞核': 2
+  };
+
+  /* 第九章第三节「蛋白质的生物合成」关键词（该节出题概率更高） */
+  const PROTEIN_SYNTH_KEYS = ['蛋白质合成', '翻译', '核糖体', '密码子', '反密码子', 'tRNA', '氨酰', '肽酰', '肽键', '肽链', '起始因子', '延长因子', '释放因子', '多聚核糖体', '信号肽', '沉降系数'];
+
+  function questionWeight(q) {
+    if (!q) return 1;
+    if (q.knowledge === '第九章 细胞内遗传信息的传递及调控') {
+      const t = q.question || '';
+      if (PROTEIN_SYNTH_KEYS.some(k => t.includes(k))) return 2;
+      return 1;
+    }
+    return CHAPTER_WEIGHT[q.knowledge] || 1;
+  }
+
+  function enabledChapters() {
+    const mode = state.setup.chapterScope || 'default';
+    if (mode === 'all') return CHAPTER_ALL;
+    if (mode === 'custom') return state.setup.customChapters || CHAPTER_DEFAULT.slice();
+    return CHAPTER_DEFAULT;
+  }
+
+  function chapterFilter(list) {
+    if (state.setup.chapterScope === 'all') return list;
+    const set = new Set(enabledChapters());
+    const known = new Set(CHAPTER_ALL);
+    // 非章节题（自定义导入/未分类）默认保留，只过滤已知章节
+    return list.filter(q => {
+      const k = q.knowledge || '';
+      if (!known.has(k)) return true;
+      return set.has(k);
+    });
+  }
+
   function scopeQuestions(scope) {
     let list;
     if (scope === 'wrong') {
@@ -1350,6 +1437,7 @@ const QuizCore = (function(){
     } else {
       list = state.bank.slice();
     }
+    if (String(scope || '').indexOf('k:') !== 0) list = chapterFilter(list);
     return list.filter(typeAllowed);
   }
 
@@ -1455,6 +1543,16 @@ const QuizCore = (function(){
               <button class="chip${cfg.allowChoice !== false ? ' on' : ''}" data-act="toggle-type" data-type="choice">选择题</button>
               <button class="chip${cfg.allowShort !== false ? ' on' : ''}" data-act="toggle-type" data-type="short">回答题</button>
             </div>
+          </div>
+          <div class="field">
+            <label>章节范围</label>
+            <div class="chips">
+              <button class="chip${(cfg.chapterScope || 'default') === 'default' ? ' on' : ''}" data-act="set-chapters" data-mode="default">默认（1-9、15-17章）</button>
+              <button class="chip${cfg.chapterScope === 'all' ? ' on' : ''}" data-act="set-chapters" data-mode="all">全部章节</button>
+              <button class="chip${cfg.chapterScope === 'custom' ? ' on' : ''}" data-act="set-chapters" data-mode="custom">自定义</button>
+            </div>
+            <div class="hint" style="margin-top:6px">${(cfg.chapterScope || 'default') === 'all' ? '当前刷全部 18 章。' : (cfg.chapterScope === 'custom' ? '已开启 ' + enabledChapters().length + ' 章（点下方章节切换）。' : '默认只刷第 1-9、15-17 章，其他章节可切「全部」或「自定义」开启。')}</div>
+            ${cfg.chapterScope === 'custom' ? `<div class="chips" style="margin-top:6px">${CHAPTER_ALL.map(k => `<button class="chip${enabledChapters().includes(k) ? ' on' : ''}" data-act="toggle-chapter" data-k="${esc(k)}">${esc(k.replace('第','').replace('章 ',''))}</button>`).join('')}</div>` : ''}
           </div>
         </div>
 
@@ -2608,6 +2706,24 @@ const QuizCore = (function(){
 
     if (act === 'nav') {
       switchView(el.dataset.view, 0);
+      return;
+    }
+    if (act === 'set-chapters') {
+      state.setup.chapterScope = el.dataset.mode;
+      if (el.dataset.mode === 'custom' && !state.setup.customChapters) {
+        state.setup.customChapters = CHAPTER_DEFAULT.slice();
+      }
+      save(); render();
+      return;
+    }
+    if (act === 'toggle-chapter') {
+      const k = el.dataset.k;
+      const cur = (state.setup.customChapters || CHAPTER_DEFAULT.slice()).slice();
+      const idx = cur.indexOf(k);
+      if (idx >= 0) { if (cur.length > 1) cur.splice(idx, 1); }
+      else cur.push(k);
+      state.setup.customChapters = cur;
+      save(); render();
       return;
     }
     if (act === 'toggle-include-wrong') {
