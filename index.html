@@ -773,7 +773,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.85';
+  const APP_VERSION = 'v2026.12.86';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -1197,7 +1197,7 @@ const QuizCore = (function(){
 
   function countMastered() {
     let n = 0;
-    state.bank.forEach(q => {
+    chapterFilter(state.bank).forEach(q => {
       const rec = state.wrongBook[q.id];
       if (rec) {
         if (rec.mastered) n++;
@@ -1223,7 +1223,8 @@ const QuizCore = (function(){
   function dailyStats() {
     const now = Date.now();
     const dayStart = new Date(now).setHours(0,0,0,0);
-    const today = state.bank.filter(q => {
+    const bankScope = chapterFilter(state.bank);   // 每日任务只算当前章节范围
+    const today = bankScope.filter(q => {
       const lastAt = state.progress[q.id]?.lastAt;
       return lastAt >= dayStart && lastAt <= now;
     });
@@ -1234,7 +1235,7 @@ const QuizCore = (function(){
     }
     todayWrong.sort((a,b) => Number(isUnsure(a)) - Number(isUnsure(b)) ||
       state.progress[a.id].lastAt - state.progress[b.id].lastAt);
-    const historicDue = state.bank.filter(q => {
+    const historicDue = bankScope.filter(q => {
       if (todayIds.has(q.id)) return false;
       const rec = state.wrongBook[q.id];
       return !!rec && C.needsReview(rec, now);
@@ -1244,7 +1245,7 @@ const QuizCore = (function(){
     const cycle = state.setup.scope === 'daily-cycle';
     const done = cycle ? today.filter(q => !pendingIds.has(q.id)).length : today.length;
     const goal = dailyGoalForBank(state.setup.dailyGoal);
-    const total = state.bank.length;
+    const total = bankScope.length;
     const mastered = countMastered();
     const remaining = Math.max(0, total - mastered);
     const answered = state.stats.answered || 0;
