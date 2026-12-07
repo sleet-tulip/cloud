@@ -736,7 +736,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.75';
+  const APP_VERSION = 'v2026.12.76';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -920,7 +920,7 @@ const QuizCore = (function(){
       stats: { answered: 0, correct: 0, sessions: [] },
       daily: { date: '', count: 0, correct: 0 },
       view: 'practice',
-      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', yikaobangOrder: 'sequence', includeWrong: false, allowChoice: true, allowShort: true, repeat: false, dailyGoal: 30, dailyRound: 10 },
+      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', yikaobangOrder: 'sequence', includeWrong: true, allowChoice: true, allowShort: true, repeat: false, dailyGoal: 30, dailyRound: 10 },
       session: null,
       wrongFilter: 'active',
       wrongCollapsed: [],
@@ -1359,7 +1359,7 @@ const QuizCore = (function(){
     const now = Date.now();
     const dueInScope = scoped.filter(q => C.needsReview(state.wrongBook[q.id], now)).length;
     const plannedWrong = Math.min(dueInScope, Math.max(1, Math.round(countNum * 0.3)));
-    const wrongSwitchDisabled = cfg.scope === 'wrong' || daily.cycle || cfg.repeat;
+    const wrongSwitchDisabled = cfg.scope === 'wrong' || daily.cycle;
     let wrongSwitchHint = '开启后，约三成题量优先留给到期错题。';
     if (cfg.scope === 'wrong') wrongSwitchHint = '当前范围只练到期错题。';
     else if (daily.cycle) wrongSwitchHint = '每日目标模式会自动安排未记住、不确定和到期错题。';
@@ -1409,9 +1409,9 @@ const QuizCore = (function(){
 
         <div class="divider"></div>
 
-        <label class="switch-row${wrongSwitchDisabled ? ' is-disabled' : ''}">
+        <label class="switch-row${wrongSwitchDisabled ? ' is-disabled' : ''}" data-act="toggle-include-wrong">
           <span class="switch">
-            <input type="checkbox" role="switch" data-act="toggle-include-wrong" aria-labelledby="include-wrong-label" aria-describedby="include-wrong-hint"${wrongSwitchDisabled ? ' disabled' : cfg.includeWrong ? ' checked' : ''}>
+            <input type="checkbox" role="switch" aria-labelledby="include-wrong-label" aria-describedby="include-wrong-hint"${wrongSwitchDisabled ? ' disabled' : cfg.includeWrong ? ' checked' : ''}>
             <i></i>
           </span>
           <span class="switch-text">
@@ -1459,9 +1459,9 @@ const QuizCore = (function(){
 
         <div class="divider"></div>
 
-        <label class="switch-row">
+        <label class="switch-row" data-act="toggle-repeat">
           <span class="switch">
-            <input type="checkbox" data-act="toggle-repeat"${cfg.repeat ? ' checked' : ''}>
+            <input type="checkbox"${cfg.repeat ? ' checked' : ''}>
             <i></i>
           </span>
           <span class="switch-text">
@@ -2940,14 +2940,23 @@ const QuizCore = (function(){
       else state.setup.count = v;
       save(); render();
     } else if (act === 'toggle-repeat') {
-      state.setup.repeat = !!el.checked;
+      const isInput = el.tagName === 'INPUT';
+      const box = isInput ? el : el.querySelector('input[type=checkbox]');
+      const next = isInput ? !!box.checked : !(state.setup.repeat);
+      if (!isInput && box) { e.preventDefault(); box.checked = next; }
+      state.setup.repeat = next;
       save(); render();
       return;
     } else if (act === 'toggle-include-wrong') {
-      state.setup.includeWrong = !!el.checked;
+      const isInput = el.tagName === 'INPUT';
+      const box = isInput ? el : el.querySelector('input[type=checkbox]');
+      const next = isInput ? !!box.checked : !(state.setup.includeWrong);
+      if (!isInput && box) { e.preventDefault(); box.checked = next; }
+      state.setup.includeWrong = next;
       save();
       render(true);
-      document.querySelector('[data-act="toggle-include-wrong"]').focus({ preventScroll: true });
+      const focusEl = document.querySelector('[data-act="toggle-include-wrong"]');
+      if (focusEl) focusEl.focus({ preventScroll: true });
     }
   });
 
