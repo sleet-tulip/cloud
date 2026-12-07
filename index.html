@@ -773,7 +773,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.84';
+  const APP_VERSION = 'v2026.12.85';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -1061,6 +1061,12 @@ const QuizCore = (function(){
   function knowledgeList() {
     const set = new Set(state.bank.map(q => q.knowledge));
     return [...set].sort((a, b) => chapterOrder(a) - chapterOrder(b) || String(a).localeCompare(String(b), 'zh'));
+  }
+
+  /* 只显示已启用章节（未选定章节隐藏） */
+  function visibleChapters() {
+    const enabled = new Set(enabledChapters());
+    return knowledgeList().filter(k => enabled.has(k));
   }
 
   function diffLabel(d) {
@@ -1445,7 +1451,7 @@ const QuizCore = (function(){
     const cfg = state.setup;
     const order = practiceOrder();
     const daily = dailyStats();
-    const kList = knowledgeList();
+    const kList = visibleChapters();
     const wrongN = wrongCountActive();
     const unseen = state.bank.filter(q => !state.progress[q.id]).length;
     const seen = state.bank.length - unseen;
@@ -1513,7 +1519,7 @@ const QuizCore = (function(){
           <div class="field">
             <label for="scope-select">练习范围</label>
             <select id="scope-select" data-act="set-scope">
-              <option value="all"${cfg.scope === 'all' || daily.cycle ? ' selected' : ''}>全部题目（${state.bank.length} 题）</option>
+              <option value="all"${cfg.scope === 'all' || daily.cycle ? ' selected' : ''}>全部题目（${scopedTotal} 题）</option>
               <option value="wrong"${cfg.scope === 'wrong' ? ' selected' : ''}>只练到期错题（${wrongN} 题）</option>
               ${opts}
             </select>
@@ -1924,7 +1930,7 @@ const QuizCore = (function(){
   function viewKnowledge() {
     const now = Date.now();
     const rows = C.knowledgeStats(state.bank, state.wrongBook, now);
-    const kList = knowledgeList();
+    const kList = visibleChapters();
 
     const advice = rows.length ? (() => {
       const top = rows[0];
@@ -2301,7 +2307,7 @@ const QuizCore = (function(){
   function viewBank() {
     const m = state.banksMeta || readBankMeta();
     const curMeta = currentBankMeta();
-    const chapters = curMeta.id === YIKAOBANG_ID ? knowledgeList() : [];
+    const chapters = curMeta.id === YIKAOBANG_ID ? visibleChapters() : [];
     const chapter = chapters.includes(state.bankChapter) ? state.bankChapter : chapters[0];
     const bankTypes = { '': '全部题型', choice: '选择题', written: '全部主观题', ...WRITTEN_LABELS };
     const bankType = chapter ? state.bankType : '';
@@ -2342,7 +2348,7 @@ const QuizCore = (function(){
         <div class="between">
           <div>
             <h2 style="font-size:16px">题库管理</h2>
-            <p class="hint" style="margin-top:2px">当前：${esc(curMeta.name)} · ${state.bank.length} 题 · ${knowledgeList().length} 个知识点</p>
+            <p class="hint" style="margin-top:2px">当前：${esc(curMeta.name)} · ${state.bank.length} 题 · ${visibleChapters().length} 个知识点</p>
           </div>
           <button class="btn btn-sm" data-act="export">导出当前题库</button>
         </div>
