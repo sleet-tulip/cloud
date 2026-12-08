@@ -778,7 +778,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.95';
+  const APP_VERSION = 'v2026.12.96';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -1216,7 +1216,9 @@ const QuizCore = (function(){
   function dailyGoalForBank(value) {
     const n = Number(value);
     const goal = value != null && value !== '' && Number.isFinite(n) ? Math.trunc(n) : 30;
-    return Math.min(state.bank.length, Math.max(1, goal));
+    // 与每日任务统计口径一致：按「当前章节范围」的题量封顶，而不是整个题库
+    const cap = chapterFilter(state.bank).length;
+    return Math.min(cap, Math.max(1, goal));
   }
 
   function dailyRoundForBank(value) {
