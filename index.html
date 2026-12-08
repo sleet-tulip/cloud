@@ -773,7 +773,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.89';
+  const APP_VERSION = 'v2026.12.90';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -959,7 +959,7 @@ const QuizCore = (function(){
       stats: { answered: 0, correct: 0, sessions: [] },
       daily: { date: '', count: 0, correct: 0 },
       view: 'practice',
-      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', yikaobangOrder: 'sequence', includeWrong: true, allowChoice: true, allowShort: true, repeat: false, chapterScope: 'default', customChapters: null, dailyGoal: 30, dailyRound: 10 },
+      setup: { scope: 'all', knowledge: '', count: 10, order: 'random', yikaobangOrder: 'sequence', includeWrong: true, allowChoice: true, allowShort: true, repeat: false, chapterScope: 'all', customChapters: null, dailyGoal: 30, dailyRound: 10 },
       session: null,
       wrongFilter: 'active',
       wrongCollapsed: [],
