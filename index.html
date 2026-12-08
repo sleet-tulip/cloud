@@ -778,7 +778,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.96';
+  const APP_VERSION = 'v2026.12.97';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -2228,6 +2228,9 @@ const QuizCore = (function(){
           + '<span class="chip ' + (d.ok ? 'ok' : 'bad') + '">' + d.score + ' / ' + d.full + ' 分</span></div>';
         if (sec.type === 'single' || sec.type === 'multiple') {
           html += '<div class="hint" style="margin-top:6px">你的答案：' + (d.user ? esc(d.user) : '未作答') + ' · 正确答案：' + esc(d.right) + '</div>';
+          if (d.expl) {
+            html += '<div class="exam-ref"><b>解析：</b>' + esc(d.expl) + '</div>';
+          }
         } else {
           const u = String(d.user || '').trim();
           html += '<div class="hint" style="margin-top:6px">你的答案：' + (u ? esc(u.slice(0, 120)) + (u.length > 120 ? '…' : '') : '未作答') + '</div>';
@@ -2292,6 +2295,18 @@ const QuizCore = (function(){
     render();
   }
 
+  /* 考试卷题目来自题库快照，按题干找回题库原题（取解析） */
+  function findExamSource(item) {
+    if (!item || !item.q) return null;
+    const pools = [typeof YIKAOBANG_CACHE !== 'undefined' ? YIKAOBANG_CACHE : [], state.bank];
+    for (const pool of pools) {
+      if (!pool || !pool.length) continue;
+      const hit = pool.find(x => x && x.question === item.q);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
   function examGrade(paper) {
     const ex = examState();
     const secs = [];
@@ -2309,7 +2324,8 @@ const QuizCore = (function(){
           const ok = examSameSet(selected, q.answer);
           const score = ok ? sec.scorePer : 0;
           got += score;
-          details.push({ no, score, full: sec.scorePer, ok, user: selected.join(''), right: q.answer.join('') });
+          const src = findExamSource(q);
+          details.push({ no, score, full: sec.scorePer, ok, user: selected.join(''), right: q.answer.join(''), expl: (src && src.explanation) || '' });
         } else {
           let score = 0;
           const pts = q.points.map(pt => {
