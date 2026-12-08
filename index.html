@@ -773,7 +773,7 @@ const QuizCore = (function(){
   const $toast = document.getElementById('toast');
   const $badge = document.getElementById('wrong-badge');
   const $appFoot = document.getElementById('app-foot');
-  const APP_VERSION = 'v2026.12.87';
+  const APP_VERSION = 'v2026.12.89';
   const REWARD_QR = (() => {
     try { return JSON.parse(document.getElementById('reward-qr').textContent); }
     catch (e) { return { alipay: '', wechat: '' }; }
@@ -1377,13 +1377,34 @@ const QuizCore = (function(){
   }
 
   /* 章节筛选：默认只刷第 1-9、15-17 章，其余章节可自定义开启 */
-  /* 默认范围 = 本学期 PPT 覆盖的章节（第七章核糖体 PPT 对应第九章第三节） */
-  const CHAPTER_DEFAULT = [
-    '第一章 绪论', '第二章 细胞的概念与分子基础',
-    '第四章 细胞膜与物质的穿膜运输', '第五章 细胞的内膜系统与囊泡转运', '第六章 线粒体与细胞的能量转换',
-    '第八章 细胞核', '第九章 细胞内遗传信息的传递及调控',
-    '第十三章 细胞分裂与细胞周期'
-  ];
+  /* ===== 刷题范围/权重统一配置（改这里，范围、加权、总数、每日计算全部联动） ===== */
+  const CHAPTER_CONFIG = {
+    // 默认启用章节（PPT 覆盖范围；改动后范围、题数、每日计算自动跟随）
+    range: [
+      '第一章 绪论', '第二章 细胞的概念与分子基础',
+      '第四章 细胞膜与物质的穿膜运输', '第五章 细胞的内膜系统与囊泡转运', '第六章 线粒体与细胞的能量转换',
+      '第八章 细胞核', '第九章 细胞内遗传信息的传递及调控',
+      '第十三章 细胞分裂与细胞周期'
+    ],
+    // 章节权重（×2 表示出题概率翻倍）
+    weight: {
+      '第一章 绪论': 2,
+      '第二章 细胞的概念与分子基础': 2,
+      '第四章 细胞膜与物质的穿膜运输': 2,
+      '第五章 细胞的内膜系统与囊泡转运': 2,
+      '第六章 线粒体与细胞的能量转换': 2,
+      '第八章 细胞核': 2
+    },
+    // 节级权重（第九章第三节「蛋白质的生物合成」×2）
+    sectionWeight: {
+      '第九章 细胞内遗传信息的传递及调控': {
+        keys: ['蛋白质合成', '翻译', '核糖体', '密码子', '反密码子', 'tRNA', '氨酰', '肽酰', '肽键', '肽链', '起始因子', '延长因子', '释放因子', '多聚核糖体', '信号肽', '沉降系数'],
+        weight: 2
+      }
+    }
+  };
+
+  const CHAPTER_DEFAULT = CHAPTER_CONFIG.range;
   const CHAPTER_ALL = [
     '第一章 绪论', '第二章 细胞的概念与分子基础', '第三章 细胞生物学的研究方法',
     '第四章 细胞膜与物质的穿膜运输', '第五章 细胞的内膜系统与囊泡转运', '第六章 线粒体与细胞的能量转换',
@@ -1393,24 +1414,17 @@ const QuizCore = (function(){
     '第十六章 细胞衰老与细胞死亡', '第十七章 干细胞与组织的维持和再生', '第十八章 细胞工程'
   ];
 
-  /* 加权章节：这些章出题概率更高（PPT 重点章） */
-  const CHAPTER_WEIGHT = {
-    '第一章 绪论': 2,
-    '第二章 细胞的概念与分子基础': 2,
-    '第四章 细胞膜与物质的穿膜运输': 2,
-    '第五章 细胞的内膜系统与囊泡转运': 2,
-    '第六章 线粒体与细胞的能量转换': 2,
-    '第八章 细胞核': 2
-  };
+  const CHAPTER_WEIGHT = CHAPTER_CONFIG.weight;
 
-  /* 第九章第三节「蛋白质的生物合成」关键词（该节出题概率更高） */
-  const PROTEIN_SYNTH_KEYS = ['蛋白质合成', '翻译', '核糖体', '密码子', '反密码子', 'tRNA', '氨酰', '肽酰', '肽键', '肽链', '起始因子', '延长因子', '释放因子', '多聚核糖体', '信号肽', '沉降系数'];
+  /* 节级加权关键词（从 CHAPTER_CONFIG.sectionWeight 派生） */
+  const PROTEIN_SYNTH_KEYS = (CHAPTER_CONFIG.sectionWeight['第九章 细胞内遗传信息的传递及调控'] || {}).keys || [];
 
   function questionWeight(q) {
     if (!q) return 1;
-    if (q.knowledge === '第九章 细胞内遗传信息的传递及调控') {
+    const sec = CHAPTER_CONFIG.sectionWeight[q.knowledge];
+    if (sec) {
       const t = q.question || '';
-      if (PROTEIN_SYNTH_KEYS.some(k => t.includes(k))) return 2;
+      if ((sec.keys || []).some(k => t.includes(k))) return sec.weight || 1;
       return 1;
     }
     return CHAPTER_WEIGHT[q.knowledge] || 1;
@@ -1556,11 +1570,11 @@ const QuizCore = (function(){
           <div class="field">
             <label>章节范围</label>
             <div class="chips">
-              <button class="chip${(cfg.chapterScope || 'default') === 'default' ? ' on' : ''}" data-act="set-chapters" data-mode="default">默认（1-9、15-17章）</button>
+              <button class="chip${(cfg.chapterScope || 'default') === 'default' ? ' on' : ''}" data-act="set-chapters" data-mode="default">默认（PPT 8章）</button>
               <button class="chip${cfg.chapterScope === 'all' ? ' on' : ''}" data-act="set-chapters" data-mode="all">全部章节</button>
               <button class="chip${cfg.chapterScope === 'custom' ? ' on' : ''}" data-act="set-chapters" data-mode="custom">自定义</button>
             </div>
-            <div class="hint" style="margin-top:6px">${(cfg.chapterScope || 'default') === 'all' ? '当前刷全部 18 章。' : (cfg.chapterScope === 'custom' ? '已开启 ' + enabledChapters().length + ' 章（点下方章节切换）。' : '默认只刷第 1-9、15-17 章，其他章节可切「全部」或「自定义」开启。')}</div>
+            <div class="hint" style="margin-top:6px">${(cfg.chapterScope || 'default') === 'all' ? '当前刷全部 18 章。' : (cfg.chapterScope === 'custom' ? '已开启 ' + enabledChapters().length + ' 章（点下方章节切换）。' : '默认只刷 PPT 重点 8 章（第1、2、4、5、6、8、9、13章），其他章节可切「全部」或「自定义」开启。')}</div>
             ${cfg.chapterScope === 'custom' ? `<div class="chips" style="margin-top:6px">${CHAPTER_ALL.map(k => `<button class="chip${enabledChapters().includes(k) ? ' on' : ''}" data-act="toggle-chapter" data-k="${esc(k)}">${esc(k.replace('第','').replace('章 ',''))}</button>`).join('')}</div>` : ''}
           </div>
         </div>
