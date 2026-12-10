@@ -66,6 +66,21 @@
 .theme-toggle-text span{font-size:11px;color:var(--ink-2);line-height:1.25}
 .theme-toggle .switch{flex:none;transform:scale(.88);transform-origin:right center}
 
+@keyframes fcSectorPop{
+  0%{transform:scale(.92)}
+  55%{transform:scale(1.1)}
+  100%{transform:scale(1)}
+}
+@keyframes fcReleaseBounce{
+  0%{transform:scale(1.06)}
+  50%{transform:scale(.93)}
+  100%{transform:scale(1)}
+}
+@keyframes fcOrbitSpin{
+  from{transform:rotate(0deg)}
+  to{transform:rotate(360deg)}
+}
+
 .float-ctrl{
   position:fixed;
   left:0;top:0;
@@ -77,30 +92,66 @@
   -webkit-touch-callout:none;
   touch-action:none;
   pointer-events:none;
+  will-change:transform;
 }
 .float-ctrl[hidden]{display:none!important}
+
+/* Outer orbiting surround ring shown during long-press drag (video-accurate double-ring halo) */
+.fc-orbit-wrap{
+  position:absolute;
+  left:-24px;top:-24px;
+  width:132px;height:132px;
+  pointer-events:none;
+  opacity:0;
+  transform:translate3d(0,0,0) scale(.56);
+  transition:transform .26s cubic-bezier(.34,1.45,.64,1),opacity .18s ease;
+  will-change:transform,opacity;
+}
+.float-ctrl.is-dragging .fc-orbit-wrap{
+  opacity:1;
+  transition:opacity .16s ease;
+}
+.fc-orbit-ring{
+  width:132px;height:132px;
+  display:block;
+  overflow:visible;
+  transform-origin:50% 50%;
+}
+.float-ctrl.is-dragging .fc-orbit-ring{
+  animation:fcOrbitSpin 3.2s linear infinite;
+}
+.fc-orbit-halo{
+  fill:rgba(255,255,255,.22);
+  stroke:rgba(255,255,255,.45);
+  stroke-width:1;
+}
+.fc-orbit-arc{
+  fill:none;
+  stroke-width:6.2;
+  stroke-linecap:butt;
+  opacity:.92;
+  filter:drop-shadow(0 2px 5px rgba(15,23,42,.16));
+}
 
 .fc-ring-wrap{
   position:absolute;
   inset:0;
   pointer-events:none;
-  transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .18s ease;
-  transform:scale(1);
+  transition:transform .26s cubic-bezier(.34,1.56,.64,1),opacity .14s ease;
+  transform:translate3d(0,0,0) scale(1);
+  will-change:transform;
 }
 .float-ctrl.is-right .fc-ring-wrap{
-  transform:scaleX(-1) scale(1);
+  transform:translate3d(0,0,0) scaleX(-1) scale(1);
 }
 .float-ctrl.is-dragging .fc-ring-wrap{
-  transform:scale(1.24);
+  transform:translate3d(0,0,0) scale(1.02);
 }
 .float-ctrl.is-right.is-dragging .fc-ring-wrap{
-  transform:scaleX(-1) scale(1.24);
+  transform:translate3d(0,0,0) scaleX(-1) scale(1.02);
 }
 .float-ctrl.is-sliding .fc-ring-wrap{
-  transform:scale(1.08);
-}
-.float-ctrl.is-right.is-sliding .fc-ring-wrap{
-  transform:scaleX(-1) scale(1.08);
+  transition:none;
 }
 
 .fc-ring{
@@ -110,22 +161,22 @@
 }
 .fc-arc{
   fill:none;
-  stroke-width:3.5;
+  stroke-width:3.6;
   stroke-linecap:round;
-  opacity:.82;
-  transition:stroke-width .14s ease,opacity .14s ease,filter .14s ease;
+  opacity:.84;
+  transition:stroke-width .08s ease,opacity .08s ease,filter .08s ease;
 }
 .fc-arc.is-disabled{
   opacity:.24;
 }
 .fc-arc.is-selected{
-  stroke-width:4.8;
+  stroke-width:4.9;
   opacity:1;
 }
 .fc-arc.is-active{
-  stroke-width:5.8;
+  stroke-width:6.2;
   opacity:1;
-  filter:drop-shadow(0 0 4px currentColor);
+  filter:drop-shadow(0 0 5px currentColor);
 }
 
 .fc-ball{
@@ -138,41 +189,58 @@
   display:flex;
   align-items:center;
   justify-content:center;
-  background:rgba(255,255,255,.84);
+  background:rgba(255,255,255,.86);
   backdrop-filter:blur(12px);
   -webkit-backdrop-filter:blur(12px);
   border:1px solid rgba(15,23,42,.08);
   box-shadow:0 6px 22px rgba(15,23,42,.15),0 1px 4px rgba(15,23,42,.08);
   color:var(--ink-2,#475569);
-  transition:background-color .14s ease,border-color .14s ease,box-shadow .18s ease,color .14s ease,transform .18s cubic-bezier(.22,1,.36,1);
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1),background-color .06s ease,border-color .06s ease,box-shadow .14s ease,color .06s ease;
   will-change:transform;
 }
 .fc-ball:hover{
   box-shadow:0 8px 26px rgba(15,23,42,.2),0 2px 6px rgba(15,23,42,.1);
 }
+.float-ctrl.is-pressed .fc-ball{
+  transition:transform .09s cubic-bezier(.22,1,.36,1),background-color .06s ease,box-shadow .09s ease;
+  transform:scale(.93);
+}
 .float-ctrl.is-sliding .fc-ball{
-  transition:background-color .12s ease,border-color .12s ease,box-shadow .12s ease,color .12s ease;
+  transition:background-color .05s ease,border-color .05s ease,box-shadow .08s ease,color .05s ease;
   cursor:grabbing;
 }
 .float-ctrl.is-dragging .fc-ball{
   cursor:grabbing;
-  box-shadow:0 12px 32px rgba(15,23,42,.26),0 0 0 3px var(--brand-soft,rgba(77,107,254,.18));
-  transform:scale(1.04);
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease;
+  box-shadow:0 10px 28px rgba(15,23,42,.22),0 2px 6px rgba(15,23,42,.1);
+  transform:scale(1.02);
 }
 .fc-ball.is-filled{
   border-color:transparent;
   color:#fff;
-  box-shadow:0 10px 28px rgba(15,23,42,.24);
+  box-shadow:0 10px 28px rgba(15,23,42,.26);
 }
 .fc-ball.is-filled.is-muted{
   opacity:.86;
+}
+.fc-ball-inner{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;height:100%;
+  pointer-events:none;
+}
+.fc-ball-inner.is-pop{
+  animation:fcSectorPop .16s cubic-bezier(.22,1.35,.36,1);
+}
+.fc-ball-inner.is-bounce{
+  animation:fcReleaseBounce .22s cubic-bezier(.34,1.56,.64,1);
 }
 
 .fc-icon{
   width:24px;height:24px;
   display:block;
   pointer-events:none;
-  transition:opacity .12s ease,transform .12s ease;
 }
 .fc-ball.has-sel .fc-icon,
 .fc-ball.is-filled .fc-icon{
@@ -218,11 +286,13 @@
   width:0;height:0;
   pointer-events:none;
   opacity:0;
-  transition:opacity .15s ease;
+  transform:scale(.76);
+  transition:opacity .1s ease,transform .16s cubic-bezier(.22,1.32,.36,1);
 }
 .float-ctrl.is-sliding .fc-hints,
 .float-ctrl.show-hints .fc-hints{
   opacity:1;
+  transform:scale(1);
 }
 .fc-hint-pill{
   position:absolute;
@@ -233,20 +303,21 @@
   font-weight:700;
   line-height:1.2;
   white-space:nowrap;
-  background:rgba(255,255,255,.94);
+  background:rgba(255,255,255,.95);
   color:var(--ink,#1e293b);
   border:1px solid rgba(15,23,42,.1);
   box-shadow:0 3px 10px rgba(15,23,42,.12);
-  transition:transform .12s ease,background-color .12s ease,color .12s ease,border-color .12s ease;
+  transition:transform .08s cubic-bezier(.22,1.4,.36,1),background-color .06s ease,color .06s ease,border-color .06s ease;
 }
 .fc-hint-pill.is-selected{
   border-color:var(--brand,#4D6BFE);
   color:var(--brand,#4D6BFE);
 }
 .fc-hint-pill.is-active{
-  transform:translate(-50%,-50%) scale(1.08);
+  transform:translate(-50%,-50%) scale(1.14);
   color:#fff;
   border-color:transparent;
+  box-shadow:0 4px 12px rgba(15,23,42,.22);
 }
 .fc-hint-pill.is-disabled{
   opacity:.42;
@@ -255,8 +326,8 @@
 .fc-drag-tag{
   position:absolute;
   left:50%;
-  bottom:calc(100% + 10px);
-  transform:translateX(-50%);
+  bottom:calc(100% + 28px);
+  transform:translateX(-50%) scale(.9);
   padding:4px 10px;
   border-radius:999px;
   font-size:11px;
@@ -267,14 +338,19 @@
   box-shadow:0 4px 14px rgba(15,23,42,.2);
   pointer-events:none;
   opacity:0;
-  transition:opacity .16s ease;
+  transition:opacity .12s ease,transform .16s cubic-bezier(.22,1.3,.36,1);
 }
 .float-ctrl.is-dragging .fc-drag-tag{
   opacity:1;
+  transform:translateX(-50%) scale(1);
 }
 
+[data-appearance=dark] .fc-orbit-halo{
+  fill:rgba(15,23,42,.32);
+  stroke:rgba(255,255,255,.16);
+}
 [data-appearance=dark] .fc-ball{
-  background:rgba(30,36,52,.84);
+  background:rgba(30,36,52,.86);
   border-color:rgba(255,255,255,.12);
   color:#cbd5e1;
   box-shadow:0 8px 26px rgba(0,0,0,.45),0 1px 4px rgba(0,0,0,.28);
@@ -284,7 +360,7 @@
   color:#fff;
 }
 [data-appearance=dark] .fc-hint-pill{
-  background:rgba(24,30,44,.94);
+  background:rgba(24,30,44,.95);
   color:#e2e8f0;
   border-color:rgba(255,255,255,.14);
   box-shadow:0 4px 14px rgba(0,0,0,.4);
@@ -3759,7 +3835,7 @@ const QuizCore = (function(){
   }, { passive: true });
 
 
-  /* ===== Floating Radial Control Ball (PC + Mobile) ===== */
+  /* ===== Floating Radial Control Ball (PC + Mobile, Orbiting Drag Halo) ===== */
   const FLOAT_POS_KEY = 'quizapp.floatpos.v1';
   const $floatCtrl = document.getElementById('float-ctrl');
   const fcState = {
@@ -3779,6 +3855,14 @@ const QuizCore = (function(){
     activeSector: null,
     sectors: [],
     domReady: false,
+    // Spring-lag state for the outer orbiting surround ring during long-press drag
+    orbitX: 0,
+    orbitY: 0,
+    orbitVx: 0,
+    orbitVy: 0,
+    orbitScale: 0.56,
+    orbitVScale: 0,
+    rafId: 0,
     els: {}
   };
 
@@ -3825,6 +3909,8 @@ const QuizCore = (function(){
     const clamped = fcClampPos(x, y);
     fcState.x = clamped.x;
     fcState.y = clamped.y;
+    fcState.orbitX = clamped.x;
+    fcState.orbitY = clamped.y;
     fcState.side = clamped.x >= vw / 2 ? 'right' : 'left';
   }
 
@@ -3840,6 +3926,14 @@ const QuizCore = (function(){
     } catch (e) {}
   }
 
+  function fcPulseInner(cls) {
+    const inner = fcState.els.inner;
+    if (!inner) return;
+    inner.classList.remove('is-pop', 'is-bounce');
+    void inner.offsetWidth;
+    inner.classList.add(cls);
+  }
+
   function fcToggleOption(idx) {
     const s = state.session;
     if (!s || s.submitted) return;
@@ -3849,7 +3943,6 @@ const QuizCore = (function(){
     if (!q || q.type === 'short' || !q.options || idx < 0 || idx >= q.options.length) return;
     const pos = s.selected.indexOf(idx);
     if (pos >= 0) {
-      // 第二次滑向同一选项视为取消选择（单选、多选、判断均生效）
       s.selected.splice(pos, 1);
     } else if (q.type === 'multiple') {
       s.selected.push(idx);
@@ -3858,6 +3951,7 @@ const QuizCore = (function(){
     }
     if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) {} }
     render(true);
+    fcPulseInner('is-bounce');
   }
 
   function fcOptionShortLabel(q, i) {
@@ -3877,9 +3971,6 @@ const QuizCore = (function(){
     const canBack = s.index > 0;
     const isLast = s.index >= s.pool.length - 1;
 
-    // Canonical angles are defined for the LEFT half of the screen:
-    // 0° = right (inward), -90° = up, 90° = down, ±180° = left (outward).
-    // On the RIGHT half, dx is negated and the SVG ring is scaleX(-1) mirrored automatically.
     if (reviewing || s.submitted) {
       return [
         {
@@ -3969,9 +4060,6 @@ const QuizCore = (function(){
       ];
     }
 
-    // Choice / Judge before submit:
-    // Inward 200° (-100°..100°) = slide to select / deselect each option
-    // Outward 160°: bottom-outward (100°..180°) = 确认 / 不会, top-outward (180°..260°) = 返回
     const opts = q.options || [];
     const selSet = new Set(s.selected || []);
     const sectors = [];
@@ -4033,9 +4121,9 @@ const QuizCore = (function(){
     return sectors;
   }
 
-  function fcArcPath(cx, cy, r, startDeg, endDeg) {
+  function fcArcPath(cx, cy, r, startDeg, endDeg, customGap) {
     const span = endDeg - startDeg;
-    const gap = Math.min(7, Math.max(2.5, span * 0.12));
+    const gap = customGap !== undefined ? customGap : Math.min(7, Math.max(2.5, span * 0.12));
     const a1 = (startDeg + gap) * Math.PI / 180;
     const a2 = (endDeg - gap) * Math.PI / 180;
     const x1 = cx + r * Math.cos(a1);
@@ -4051,22 +4139,29 @@ const QuizCore = (function(){
     fcState.domReady = true;
     $floatCtrl.innerHTML =
       '<div class="fc-drag-tag" id="fc-drag-tag">拖动定位</div>' +
+      '<div class="fc-orbit-wrap" aria-hidden="true"><svg class="fc-orbit-ring" viewBox="0 0 132 132"></svg></div>' +
       '<div class="fc-ring-wrap"><svg class="fc-ring" viewBox="0 0 84 84" aria-hidden="true"></svg></div>' +
       '<div class="fc-hints" aria-hidden="true"></div>' +
       '<div class="fc-ball" role="button" tabindex="0" aria-label="悬浮控制球：滑动选答案或操作，长按拖动">' +
-        '<svg class="fc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<path d="M4.5 9.5c2.2-1.8 4.8-1.8 7 0s4.8 1.8 7 0"/>' +
-          '<path d="M4.5 14.5c2.2-1.8 4.8-1.8 7 0s4.8 1.8 7 0"/>' +
-        '</svg>' +
-        '<span class="fc-sel-badge"></span>' +
-        '<span class="fc-label"></span>' +
+        '<div class="fc-ball-inner">' +
+          '<svg class="fc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M4.5 9.5c2.2-1.8 4.8-1.8 7 0s4.8 1.8 7 0"/>' +
+            '<path d="M4.5 14.5c2.2-1.8 4.8-1.8 7 0s4.8 1.8 7 0"/>' +
+          '</svg>' +
+          '<span class="fc-sel-badge"></span>' +
+          '<span class="fc-label"></span>' +
+        '</div>' +
       '</div>';
 
     fcState.els = {
       dragTag: $floatCtrl.querySelector('#fc-drag-tag'),
+      orbitWrap: $floatCtrl.querySelector('.fc-orbit-wrap'),
+      orbitRing: $floatCtrl.querySelector('.fc-orbit-ring'),
+      ringWrap: $floatCtrl.querySelector('.fc-ring-wrap'),
       ring: $floatCtrl.querySelector('.fc-ring'),
       hints: $floatCtrl.querySelector('.fc-hints'),
       ball: $floatCtrl.querySelector('.fc-ball'),
+      inner: $floatCtrl.querySelector('.fc-ball-inner'),
       selBadge: $floatCtrl.querySelector('.fc-sel-badge'),
       label: $floatCtrl.querySelector('.fc-label')
     };
@@ -4076,8 +4171,48 @@ const QuizCore = (function(){
 
   function fcApplyPosition() {
     if (!$floatCtrl) return;
-    $floatCtrl.style.transform = `translate3d(${Math.round(fcState.x - 42)}px,${Math.round(fcState.y - 42)}px,0)`;
+    $floatCtrl.style.transform = `translate3d(${(fcState.x - 42).toFixed(1)}px,${(fcState.y - 42).toFixed(1)}px,0)`;
     $floatCtrl.classList.toggle('is-right', fcState.side === 'right');
+  }
+
+  function fcStartOrbitSpring() {
+    if (fcState.rafId) return;
+    const step = () => {
+      const ow = fcState.els.orbitWrap;
+      const targetScale = fcState.isDragging ? 1 : 0.56;
+      const settled =
+        !fcState.isDragging &&
+        Math.hypot(fcState.orbitX - fcState.x, fcState.orbitY - fcState.y) < 0.3 &&
+        Math.abs(fcState.orbitScale - targetScale) < 0.01;
+
+      if (!ow || settled) {
+        fcState.rafId = 0;
+        fcState.orbitX = fcState.x;
+        fcState.orbitY = fcState.y;
+        fcState.orbitVx = 0;
+        fcState.orbitVy = 0;
+        fcState.orbitScale = 0.56;
+        fcState.orbitVScale = 0;
+        if (ow) ow.style.transform = '';
+        return;
+      }
+
+      // Lively spring-trailing physics for the outer orbiting surround ring
+      fcState.orbitVx = (fcState.orbitVx + (fcState.x - fcState.orbitX) * 0.2) * 0.72;
+      fcState.orbitVy = (fcState.orbitVy + (fcState.y - fcState.orbitY) * 0.2) * 0.72;
+      fcState.orbitX += fcState.orbitVx;
+      fcState.orbitY += fcState.orbitVy;
+
+      fcState.orbitVScale = (fcState.orbitVScale + (targetScale - fcState.orbitScale) * 0.28) * 0.68;
+      fcState.orbitScale += fcState.orbitVScale;
+
+      const lagX = Math.max(-16, Math.min(16, fcState.orbitX - fcState.x));
+      const lagY = Math.max(-16, Math.min(16, fcState.orbitY - fcState.y));
+      ow.style.transform = `translate3d(${lagX.toFixed(1)}px,${lagY.toFixed(1)}px,0) scale(${fcState.orbitScale.toFixed(3)})`;
+
+      fcState.rafId = requestAnimationFrame(step);
+    };
+    fcState.rafId = requestAnimationFrame(step);
   }
 
   function fcUpdateSelBadge() {
@@ -4100,6 +4235,7 @@ const QuizCore = (function(){
     if (!fcState.domReady) return;
     const sectors = fcState.sectors;
     const ring = fcState.els.ring;
+    const orbitRing = fcState.els.orbitRing;
     const hints = fcState.els.hints;
     const isRight = fcState.side === 'right';
     const vw = window.innerWidth || 360;
@@ -4111,6 +4247,14 @@ const QuizCore = (function(){
       const cls = 'fc-arc' + (sec.disabled ? ' is-disabled' : '') + (sec.selected ? ' is-selected' : '');
       return `<path class="${cls}" data-sec="${i}" d="${d}" stroke="${stroke}" style="color:${stroke}"/>`;
     }).join('');
+
+    // Video-accurate outer surround ring: translucent halo + bold continuous segmented arcs
+    const orbitArcs = sectors.map((sec) => {
+      const d = fcArcPath(66, 66, 56, sec.start, sec.end, 1.4);
+      const stroke = sec.ringColor || sec.color;
+      return `<path class="fc-orbit-arc" d="${d}" stroke="${stroke}"/>`;
+    }).join('');
+    orbitRing.innerHTML = `<circle class="fc-orbit-halo" cx="66" cy="66" r="56"/>${orbitArcs}`;
 
     const hintDist = sectors.length >= 6 ? 68 : 62;
     hints.innerHTML = sectors.map((sec, i) => {
@@ -4134,6 +4278,7 @@ const QuizCore = (function(){
   }
 
   function fcSetActiveSector(idx) {
+    const changed = idx !== fcState.activeSector;
     fcState.activeSector = idx;
     const { ball, label, ring, hints } = fcState.els;
     const sec = idx !== null && idx >= 0 ? fcState.sectors[idx] : null;
@@ -4143,6 +4288,7 @@ const QuizCore = (function(){
       ball.classList.toggle('is-muted', !!sec.disabled);
       ball.style.backgroundColor = sec.disabled ? '#94a3b8' : sec.color;
       label.textContent = sec.label;
+      if (changed) fcPulseInner('is-pop');
     } else {
       ball.classList.remove('is-filled', 'is-muted');
       ball.style.backgroundColor = '';
@@ -4167,7 +4313,7 @@ const QuizCore = (function(){
   function fcMatchSector(dx, dy) {
     if (!fcState.sectors.length) return null;
     const dxEff = fcState.side === 'right' ? -dx : dx;
-    let deg = Math.atan2(dy, dxEff) * 180 / Math.PI; // -180..180
+    let deg = Math.atan2(dy, dxEff) * 180 / Math.PI;
     const base = fcState.sectors[0].start;
     while (deg < base) deg += 360;
     while (deg >= base + 360) deg -= 360;
@@ -4184,9 +4330,12 @@ const QuizCore = (function(){
     fcState.pointerId = null;
     fcState.isDragging = false;
     fcState.isSliding = false;
-    $floatCtrl.classList.remove('is-dragging', 'is-sliding');
+    $floatCtrl.classList.remove('is-pressed', 'is-dragging', 'is-sliding');
     if (fcState.els.ball) {
       fcState.els.ball.style.transform = '';
+    }
+    if (fcState.els.ringWrap) {
+      fcState.els.ringWrap.style.transform = '';
     }
     fcSetActiveSector(null);
   }
@@ -4202,6 +4351,7 @@ const QuizCore = (function(){
 
       clearTimeout(fcState.hintTimer);
       $floatCtrl.classList.remove('show-hints');
+      $floatCtrl.classList.add('is-pressed');
 
       fcState.pointerId = e.pointerId;
       fcState.startX = e.clientX;
@@ -4218,10 +4368,18 @@ const QuizCore = (function(){
       fcState.longPressTimer = setTimeout(() => {
         if (fcState.pointerId !== e.pointerId || fcState.isSliding) return;
         fcState.isDragging = true;
+        fcState.orbitX = fcState.x;
+        fcState.orbitY = fcState.y;
+        fcState.orbitVx = 0;
+        fcState.orbitVy = 0;
+        fcState.orbitScale = 0.56;
+        fcState.orbitVScale = 0;
+        $floatCtrl.classList.remove('is-pressed');
         $floatCtrl.classList.add('is-dragging');
         fcState.els.dragTag.textContent = fcState.side === 'right' ? '拖动定位 · 右侧' : '拖动定位 · 左侧';
-        if (navigator.vibrate) { try { navigator.vibrate(18); } catch (err) {} }
-      }, 380);
+        fcStartOrbitSpring();
+        if (navigator.vibrate) { try { navigator.vibrate(16); } catch (err) {} }
+      }, 300);
     });
 
     ball.addEventListener('pointermove', (e) => {
@@ -4241,6 +4399,7 @@ const QuizCore = (function(){
           if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) {} }
         }
         fcApplyPosition();
+        fcStartOrbitSpring();
         return;
       }
 
@@ -4248,22 +4407,33 @@ const QuizCore = (function(){
       const dy = e.clientY - fcState.startY;
       const dist = Math.hypot(dx, dy);
 
-      if (!fcState.isSliding && dist >= 10) {
+      if (!fcState.isSliding && dist >= 5) {
         clearTimeout(fcState.longPressTimer);
         fcState.longPressTimer = null;
         fcState.isSliding = true;
+        $floatCtrl.classList.remove('is-pressed');
         $floatCtrl.classList.add('is-sliding');
       }
 
       if (fcState.isSliding) {
-        const maxShift = 16;
-        const ratio = dist > 0 ? Math.min(dist, maxShift) / dist : 0;
-        ball.style.transform = `translate3d(${(dx * ratio).toFixed(1)}px,${(dy * ratio).toFixed(1)}px,0)`;
-        if (dist >= 18) {
+        const shift = 24 * (1 - Math.exp(-dist / 24));
+        const ux = dist > 0 ? dx / dist : 0;
+        const uy = dist > 0 ? dy / dist : 0;
+        const sx = ux * shift;
+        const sy = uy * shift;
+        const activeScale = dist >= 12 ? 1.05 : 0.98;
+        ball.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0) scale(${activeScale})`;
+
+        const flip = fcState.side === 'right' ? -1 : 1;
+        const ringShiftX = sx * 0.28;
+        const ringShiftY = sy * 0.28;
+        fcState.els.ringWrap.style.transform = `translate3d(${ringShiftX.toFixed(1)}px,${ringShiftY.toFixed(1)}px,0) scaleX(${flip}) scale(1.1)`;
+
+        if (dist >= 12) {
           const matched = fcMatchSector(dx, dy);
           if (matched !== fcState.activeSector) {
             fcSetActiveSector(matched);
-            if (navigator.vibrate) { try { navigator.vibrate(6); } catch (err) {} }
+            if (navigator.vibrate) { try { navigator.vibrate(5); } catch (err) {} }
           }
         } else if (fcState.activeSector !== null) {
           fcSetActiveSector(null);
@@ -4287,6 +4457,7 @@ const QuizCore = (function(){
       if (wasDragging) {
         fcSavePos();
         fcRenderSectors();
+        fcStartOrbitSpring();
         return;
       }
 
@@ -4297,7 +4468,6 @@ const QuizCore = (function(){
         return;
       }
 
-      // Short tap: trigger obvious single primary action or briefly show directional hints
       const s = state.session;
       if (!s || s.index >= s.pool.length) return;
       const q = s.pool[s.index];
@@ -4339,6 +4509,8 @@ const QuizCore = (function(){
     const clamped = fcClampPos(fcState.x, fcState.y);
     fcState.x = clamped.x;
     fcState.y = clamped.y;
+    fcState.orbitX = clamped.x;
+    fcState.orbitY = clamped.y;
     fcState.side = clamped.x >= (window.innerWidth || 360) / 2 ? 'right' : 'left';
     fcState.sectors = fcGetSectors();
     fcApplyPosition();
@@ -4351,6 +4523,8 @@ const QuizCore = (function(){
     const clamped = fcClampPos(fcState.x, fcState.y);
     fcState.x = clamped.x;
     fcState.y = clamped.y;
+    fcState.orbitX = clamped.x;
+    fcState.orbitY = clamped.y;
     const nextSide = clamped.x >= (window.innerWidth || 360) / 2 ? 'right' : 'left';
     fcState.side = nextSide;
     fcApplyPosition();
