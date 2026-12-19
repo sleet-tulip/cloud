@@ -500,19 +500,6 @@
 [data-appearance=dark] .progress{background:#343a47}
 [data-appearance=dark] .progress>i{box-shadow:none}
 .card.pad .btn-ghost[data-act="quit-session"]{margin-left:-10px}
-.btn:disabled{opacity:.58}
-[data-appearance=dark] .btn:disabled{
-  opacity:1;
-  color:#7e8799;
-  border-color:#333845;
-  background:#22262f;
-}
-.btn-primary:disabled,[data-appearance=dark] .btn-primary:disabled{
-  opacity:.48;
-  color:var(--action-text,#fff);
-  background:var(--action-fill,var(--brand));
-  border-color:transparent;
-}
 .fb-line.answer-line{line-height:1.65;word-break:break-word}
 .option:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
@@ -753,8 +740,6 @@
   .recitation-works {grid-template-columns: minmax(0,1fr)}
 }
 @media (max-width: 420px) {
-  .topbar .tabs {display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: visible}
-  .topbar .nav-btn {min-width: 0}
   .recitation-work-head {flex-wrap: wrap}
   .recitation-work-actions {margin-left: auto}
   .recitation-verse {font-size: clamp(14.5px,4.4vw,17px)}
@@ -904,6 +889,128 @@
 .vocab-study-familiar { margin-top: 6px; text-align: center; }
 .vocab-study-list-status { align-self: flex-start; }
 .vocab-study-reveal { width: 100%; }
+
+/* ===== UI Refine v2（前端优化层：只调样式，不动逻辑） ===== */
+/* 禁用态：不可点光标 + 中性灰底，避免浅品牌色白字看不清 */
+html button:is(.btn,.chip):disabled,
+html button:is(.btn,.chip):disabled:hover{
+  cursor:not-allowed;
+  opacity:1;
+  transform:none;
+  background:#eaedf2;
+  border-color:#d4d9e2;
+  color:#575f70;
+  box-shadow:none;
+}
+html[data-appearance=dark] button:is(.btn,.chip):disabled,
+html[data-appearance=dark] button:is(.btn,.chip):disabled:hover{
+  background:#292e38;
+  border-color:#414957;
+  color:#abb4c4;
+}
+
+/* 主题菜单：锚定到顶栏右缘，顶栏折行时也不会被视口裁切 */
+.topbar-inner{position:relative}
+.theme{position:static}
+.theme-menu{
+  right:20px;
+  top:calc(100% + 4px);
+  max-height:calc(100vh - var(--topbar-height, 74px) - 16px);
+  max-height:calc(100dvh - var(--topbar-height, 74px) - 16px);
+  overscroll-behavior:contain;
+}
+.theme-toggle-text span{white-space:normal}
+.theme-choice[aria-pressed=true]{background:var(--brand-soft);color:var(--brand-ink);font-weight:650}
+.theme-choice[data-theme=custom]::before{content:"";width:15px;height:15px;flex:none;border-radius:50%;background:conic-gradient(#f66aac,#ffc634,#00ae95,#3266f5,#a65bff,#f66aac);box-shadow:inset 0 0 0 1px #0002}
+[data-appearance=dark] .appearance button[aria-pressed=true],
+[data-appearance=dark] .theme-choice[aria-pressed=true]{
+  background:color-mix(in srgb,var(--brand) 16%,#393f4d);
+  color:#fff;
+  box-shadow:inset 0 0 0 1px #ffffff40;
+}
+[data-appearance=dark] .type-tag.type-single,
+[data-appearance=dark] .exam-q .type-tag{
+  background:var(--surface);
+  color:var(--ink);
+  border-color:#566176;
+}
+[data-appearance=dark] .color-dot{box-shadow:inset 0 0 0 1px #ffffff40,0 0 0 1px #ffffff38}
+
+/* 手机顶栏：品牌+操作一行，导航一行可横滑，角标改为行内 */
+@media (max-width:980px){
+  .topbar-inner{gap:8px 10px;padding:8px 14px}
+  .brand h1{font-size:15px}
+  .brand p{display:none}
+  .topbar .tabs{order:2;flex:1 0 100%;width:100%;display:flex;gap:2px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .topbar .tabs::-webkit-scrollbar{display:none}
+  .topbar .nav-btn{flex:1 0 auto;min-width:max-content;min-height:34px;padding:5px 11px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+  .topbar .badge{position:static;min-width:15px;height:15px;padding:0 4px;line-height:15px;font-size:10px}
+  .theme-menu{right:14px}
+  .theme summary,.topbar [data-act=open-records]{min-height:32px;padding:5px 10px;white-space:nowrap}
+}
+@media (max-width:640px){
+  .theme-menu{left:14px;width:auto;padding:8px}
+  #theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .theme-choice{min-width:0;gap:5px;padding:7px 6px;min-height:40px;font-size:13px}
+  .theme-choice[aria-pressed=true]::after{font-size:13px}
+  .theme-toggle{padding-inline:8px}
+}
+@media (max-width:359px){
+  .theme summary,.topbar [data-act=open-records]{padding-inline:7px;font-size:12px}
+  .theme summary{gap:6px}
+  .theme-choice{gap:4px;padding-inline:4px}
+  .theme-choice[aria-pressed=true]::after{font-size:11px}
+  .theme-toggle-text span{font-size:11px}
+}
+
+/* 练习首页 */
+.practice-card .btn-ghost[data-view=wrong]{color:var(--brand-ink);font-weight:600}
+.practice-card .btn-ghost[data-view=wrong]:hover{color:var(--brand-ink)}
+.stat.is-zero b{color:var(--muted)!important}
+@media (min-width:761px){.workspace>.daily-card{align-self:start;position:sticky;top:calc(var(--topbar-height,74px) + 12px);min-height:0}}
+@media (max-height:660px){.workspace>.daily-card{position:static}}
+.workspace>.daily-card:has(.goal-settings[open]){position:static}
+
+/* 答题页：结束按钮、漏选标记、反馈图标 */
+.btn-quit{background:transparent;border-color:var(--line);color:var(--muted);font-weight:550}
+.btn-quit:hover{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 40%,var(--line));color:var(--bad)}
+[data-appearance=dark] .btn.btn-quit{background:transparent}
+[data-appearance=dark] .btn.btn-quit:hover{background:var(--bad-soft);color:var(--bad)}
+.option.ok.miss{border:1.5px dashed var(--ok);background:transparent}
+.option.miss>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.option.miss .key{background:transparent;color:var(--ok);box-shadow:inset 0 0 0 1.5px var(--ok-edge)}
+[data-appearance=dark] .option.miss .key{color:var(--ok);background:transparent}
+.opt-flag{margin-left:auto;flex:none;align-self:center;font-size:11.5px;font-weight:700;line-height:1.5;color:var(--ok);border:1px solid var(--ok-edge);border-radius:999px;padding:1px 8px}
+.fb-ico{width:18px;height:18px;flex:none}
+
+/* 错题本：操作按钮统一 */
+.wrong-actions .btn-sm{min-height:32px}
+.group-tools .row{gap:6px}
+
+/* 考试：试卷卡片行动提示与键盘焦点 */
+.exam-cta{display:inline-flex;align-items:center;gap:4px;margin-top:12px;font-size:13px;font-weight:650;color:var(--brand-ink)}
+.exam-cta svg{transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.exam-paper-card:hover .exam-cta svg,.exam-paper-card:focus-visible .exam-cta svg{transform:translateX(3px)}
+.exam-paper-card[data-act="exam-start-wrong"] .exam-cta{color:var(--bad)}
+.exam-paper-card:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
+
+/* 页头：各视图标题与「练习工作台」统一 */
+.page-head{align-items:flex-end;margin:0 0 18px}
+.page-head h2,.workspace-head h2{font:650 clamp(24px,3vw,34px)/1.35 "STSong","SimSun",serif;letter-spacing:.05em}
+
+/* 知识点覆盖：静态标签，不再像可点按钮 */
+.chip.chip-static{cursor:default;background:#f1f3f7;border-color:transparent;color:var(--muted)}
+.chip.chip-static:hover{border-color:transparent}
+[data-appearance=dark] .chip.chip-static{background:var(--surface);border-color:transparent}
+
+/* 考前速查：选中章节带浅色底，与练习页选中态一致 */
+.math-review-tabs .btn[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand-ink);color:var(--brand-ink)}
+[data-appearance=dark] .math-review-tabs button.btn[aria-pressed="true"]{
+  background:color-mix(in srgb,var(--brand) 20%,#393f4d);
+  color:#fff;
+  border-color:var(--brand-ink);
+  box-shadow:inset 0 0 0 1px var(--brand-ink);
+}
 </style>
 <script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
 <body>
@@ -956,6 +1063,13 @@
 <script>
 (() => {
   const menu = document.getElementById('theme');
+  const topbar = menu.closest('.topbar');
+  const measureTopbar = () => {
+    document.documentElement.style.setProperty('--topbar-height', topbar.offsetHeight + 'px');
+  };
+  measureTopbar();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measureTopbar).observe(topbar);
+  else window.addEventListener('resize', measureTopbar);
   const trigger = menu.querySelector('summary');
   const choices = document.getElementById('theme-options');
   const label = document.getElementById('theme-label');
@@ -4066,7 +4180,7 @@ const QuizCore = (function(){
           </span>
           <span class="switch-text">
             <b>悬浮控制球</b>
-            <span class="hint">${cfg.floatControl ? '已开启：刷题时按住滑动可直接选/取消选项、确认、返回或判断熟练度；长按自由拖动，左右半屏自动对称翻转。' : '默认关闭。开启后在刷题时显示迷你悬浮球，支持滑动选答案（再次滑向同一选项取消）、确认/返回及长按拖动对称。'}</span>
+            <span class="hint">${cfg.floatControl ? '已开启：刷题时按住滑动可直接选/取消选项、确认、返回或判断熟练度；长按自由拖动，左右半屏自动对称翻转。' : '默认关闭。开启后在刷题时显示迷你悬浮球，支持滑动选答案（再次滑向同一选项取消）、确认/返回及长按拖动。'}</span>
           </span>
         </label>
         </div>
@@ -4081,10 +4195,10 @@ const QuizCore = (function(){
         <div class="stat">
           <b>${state.stats.answered || 0}</b><span>累计作答</span>
         </div>
-        <div class="stat ok">
+        <div class="stat ok${state.stats.answered ? '' : ' is-zero'}">
           <b>${state.stats.answered ? Math.round(state.stats.correct / state.stats.answered * 100) : 0}%</b><span>历史正确率</span>
         </div>
-        <div class="stat bad">
+        <div class="stat bad${wrongN ? '' : ' is-zero'}">
           <b>${wrongN}</b><span>待复习错题</span>
         </div>
       </div>
@@ -4109,11 +4223,12 @@ const QuizCore = (function(){
       let cls = 'option';
       if (!submitted && selSet.has(i)) cls += ' sel';
       if (submitted) {
-        if (correctSet.has(i)) cls += ' ok';
+        if (correctSet.has(i)) cls += (q.type === 'multiple' && selSet.size && !selSet.has(i)) ? ' ok miss' : ' ok';
         else if (selSet.has(i)) cls += ' no';
       }
+      const missFlag = submitted && q.type === 'multiple' && selSet.size && correctSet.has(i) && !selSet.has(i) ? '<span class="opt-flag">漏选</span>' : '';
       return `<button class="${cls}" data-act="pick" data-index="${i}"${submitted ? ' disabled' : ''}>
-        <span class="key">${C.optionLabel(i)}</span><span>${studyText(opt)}</span>
+        <span class="key">${C.optionLabel(i)}</span><span>${studyText(opt)}</span>${missFlag}
       </button>`;
     }).join('');
 
@@ -4122,7 +4237,7 @@ const QuizCore = (function(){
     if (submitted) {
       feedback = `
         <div class="feedback ${ok ? 'ok' : 'no'}">
-          <div class="fb-head ${ok ? 'ok' : 'no'}">${ok ? '√ 答对了' : '× 答错了，已记入错题本'}</div>
+          <div class="fb-head ${ok ? 'ok' : 'no'}">${ok ? fbIcon('ok') + '答对了' : fbIcon('no') + '答错了，已记入错题本'}</div>
           <div class="fb-line answer-line">正确答案：<b>${studyText(answerText)}</b></div>
           ${q.explanation ? `<div class="fb-exp">${studyExplanation(q.explanation, q.options.length)}</div>` : ''}
           ${q.answerSource && !showInlineSource() ? `<p class="hint">${esc(q.answerSource)}</p>` : ''}
@@ -4140,7 +4255,7 @@ const QuizCore = (function(){
           <span class="type-tag type-${q.type}">${typeLabel(q.type, q.writtenKind, q.qKind)}</span>
           ${diffTag(q)}
           ${reviewing ? '<span class="type-tag review-tag">回看中</span>' : ''}
-          <span class="tiny muted" style="margin-left:auto">${s.mode === 'review' ? '错题重做' : s.mode === 'daily' ? '今日任务' : (fromWrong ? '错题复习' : '练习中')}</span>
+          ${reviewing ? '' : `<span class="tiny muted" style="margin-left:auto">${s.mode === 'review' ? '错题重做' : s.mode === 'daily' ? '今日任务' : (fromWrong ? '错题复习' : '练习中')}</span>`}
         </div>
         <div class="progress"><i style="width:${pct}%"></i></div>
 
@@ -4148,7 +4263,7 @@ const QuizCore = (function(){
         <div class="q-text">${studyText(q.question)}</div>
         ${q.answerSource && showInlineSource() ? `<p class="hint">${esc(q.answerSource)}</p>` : ''}
         ${q.image ? '<img class="q-figure" src="' + q.image + '" alt="题目配图">' : ''}
-        ${q.type === 'multiple' ? '<div class="multi-hint">多选题：请选出所有正确答案（可多选）</div>' : ''}
+        ${q.type === 'multiple' ? '<div class="multi-hint">多选题：选全所有正确选项才算答对</div>' : ''}
         <div class="options">${optionsHtml}</div>
 
         ${submitted ? '' : '<button class="idk-btn" data-act="idk">不会，直接看答案</button>'}
@@ -4156,7 +4271,7 @@ const QuizCore = (function(){
         ${feedback}
 
         <div class="row" style="justify-content:space-between;margin-top:18px">
-          <button class="btn btn-ghost" data-act="quit-session">结束本轮</button>
+          <button class="btn btn-quit" data-act="quit-session">结束本轮</button>
           <div class="row">
             <button class="btn" data-act="prev"${s.index === 0 ? ' disabled' : ''}>上一题</button>
             ${submitted
@@ -4165,8 +4280,14 @@ const QuizCore = (function(){
           </div>
         </div>
       </div>
-      ${q.type === 'multiple' ? '<p class="hint" style="margin-top:10px;text-align:center">多选题需要选全所有正确选项才算答对</p>' : ''}
     </div>`;
+  }
+
+  function fbIcon(kind) {
+    const mark = kind === 'ok' ? '<path d="M6 10.4l2.8 2.8L14.2 7.6"/>'
+      : kind === 'unsure' ? '<path d="M10 6.2v4.6"/><path d="M10 13.8h.01"/>'
+      : '<path d="M7.2 7.2l5.6 5.6M12.8 7.2l-5.6 5.6"/>';
+    return '<svg class="fb-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8.2" stroke-width="1.5"/>' + mark + '</svg>';
   }
 
   function viewShortQuestion(s, q, total, pct) {
@@ -4207,10 +4328,10 @@ const QuizCore = (function(){
         </div>`;
     } else {
       const fbTitle = ok
-        ? '√ 已标记记住，连续记住 2 次会标记为已掌握，到期仍可复习'
+        ? fbIcon('ok') + '已标记记住，连续记住 2 次会标记为已掌握，到期仍可复习'
         : (s.lastRating === 'unsure'
-          ? '△ 已标记不确定，记入错题本（优先度低于「没记住」）'
-          : '× 已记入错题本，下次重点复习');
+          ? fbIcon('unsure') + '已标记不确定，记入错题本（优先度低于「没记住」）'
+          : fbIcon('no') + '已记入错题本，下次重点复习');
       body = `
         <div class="feedback ${ok ? 'ok' : 'no'}">
           <div class="fb-head ${ok ? 'ok' : 'no'}">${fbTitle}</div>
@@ -4227,7 +4348,7 @@ const QuizCore = (function(){
           <span class="type-tag type-${q.type}">${typeLabel(q.type, q.writtenKind, q.qKind)}</span>
           ${diffTag(q)}
           ${reviewing ? '<span class="type-tag review-tag">回看中</span>' : ''}
-          <span class="tiny muted" style="margin-left:auto">${s.mode === 'review' ? '错题重做' : s.mode === 'daily' ? '今日任务' : (fromWrong ? '错题复习' : '练习中')}</span>
+          ${reviewing ? '' : `<span class="tiny muted" style="margin-left:auto">${s.mode === 'review' ? '错题重做' : s.mode === 'daily' ? '今日任务' : (fromWrong ? '错题复习' : '练习中')}</span>`}
         </div>
         <div class="progress"><i style="width:${pct}%"></i></div>
         ${q.passage ? `<details class="q-passage" open><summary>${isEnglishBank() ? '阅读原文 Reading Passage（点此收起/展开）' : '阅读选文（点此收起/展开）'}</summary><div class="q-passage-body">${esc(q.passage)}</div></details>` : ''}
@@ -4237,7 +4358,7 @@ const QuizCore = (function(){
         ${body}
 
         <div class="row" style="justify-content:space-between;margin-top:18px">
-          <button class="btn btn-ghost" data-act="quit-session">结束本轮</button>
+          <button class="btn btn-quit" data-act="quit-session">结束本轮</button>
           <div class="row">
             <button class="btn" data-act="prev"${s.index === 0 ? ' disabled' : ''}>上一题</button>
             ${submitted
@@ -4370,9 +4491,9 @@ const QuizCore = (function(){
         <div class="wrong-actions">
           <span class="cnt-badge${it.mastered ? ' zero' : ''}">×${it.wrongCount}</span>
           <button class="btn btn-sm" data-act="redo-one" data-qid="${esc(it.id)}">重做</button>
-          <button class="btn btn-sm btn-ghost" data-act="toggle-master" data-qid="${esc(it.id)}">${it.mastered ? '取消掌握' : '标记掌握'}</button>
-            <button class="btn btn-sm btn-ghost" data-act="proficient" data-qid="${esc(it.id)}"${it.proficient ? ' disabled' : ''}>已精通</button>
-          <button class="btn btn-sm btn-ghost danger-link" data-act="del-wrong" data-qid="${esc(it.id)}">删除</button>
+          <button class="btn btn-sm" data-act="toggle-master" data-qid="${esc(it.id)}">${it.mastered ? '取消掌握' : '标记掌握'}</button>
+            <button class="btn btn-sm" data-act="proficient" data-qid="${esc(it.id)}"${it.proficient ? ' disabled' : ''}>已精通</button>
+          <button class="btn btn-sm btn-danger" data-act="del-wrong" data-qid="${esc(it.id)}">删除</button>
         </div>
       </div>`;
 
@@ -4398,6 +4519,7 @@ const QuizCore = (function(){
 
     return `
     <div class="view">
+      <div class="page-head"><h2>错题本</h2></div>
       <div class="stat-row">
         <div class="stat bad"><b>${active.length}</b><span>待复习</span></div>
         <div class="stat ok"><b>${mastered.length}</b><span>已掌握</span></div>
@@ -4418,7 +4540,7 @@ const QuizCore = (function(){
         </div>
         <div class="divider" style="margin:0"></div>
         ${groups.length
-          ? `<div class="group-tools"><span class="hint">${groups.length} 个章节 · ${picked.length} 条</span><div class="row"><button class="btn btn-ghost btn-sm" data-act="expand-all">全部展开</button><button class="btn btn-ghost btn-sm" data-act="collapse-all">全部收起</button></div></div>${groupsHtml}`
+          ? `<div class="group-tools"><span class="hint">${groups.length} 个章节 · ${picked.length} 条</span><div class="row"><button class="btn btn-sm" data-act="expand-all">全部展开</button><button class="btn btn-sm" data-act="collapse-all">全部收起</button></div></div>${groupsHtml}`
           : empty}
       </div>
       ${all.length ? '<details class="hint mt"><summary>复习时间怎么算？</summary><p>答错或选「不确定」可以立即重做。答对后，根据复习间隔更新这道题的记忆半衰期，预计回忆率降到 90% 时再提醒。连续答对两次会标记为已掌握，到期仍会出现。手动标记「已精通」会把下次提醒设为 365 天后。回忆率是基于词汇研究的估计值。</p></details>' : ''}
@@ -4477,11 +4599,12 @@ const QuizCore = (function(){
 
     const coverage = kList.map(k => {
       const n = state.bank.filter(q => q.knowledge === k).length;
-      return `<span class="chip">${esc(k)} · ${n} 题</span>`;
+      return `<span class="chip chip-static">${esc(k)} · ${n} 题</span>`;
     }).join('');
 
     return `
     <div class="view">
+      <div class="page-head"><h2>知识点分析</h2></div>
       ${advice}
       <div class="card">
         <div class="pad" style="padding-bottom:8px">
@@ -4629,6 +4752,7 @@ const QuizCore = (function(){
     return examHomeHtml();
   }
 
+  function examCta() { return '<span class="exam-cta">开始作答<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5"/></svg></span>'; }
   function examHomeHtml() {
     const papers = examPapers();
     let html = '<div class="page-head"><h2>模拟考试</h2></div>';
@@ -4639,17 +4763,17 @@ const QuizCore = (function(){
       return !!rec && C.needsReview(rec, now);
     }).length;
     if (wrongDue > 0) {
-      html += '<div class="card exam-paper-card" data-act="exam-start-wrong" style="border-style:dashed">'
+      html += '<div class="card exam-paper-card" data-act="exam-start-wrong" role="button" tabindex="0">'
         + '<div class="row" style="justify-content:space-between"><b>错题专场</b><span class="chip bad">' + wrongDue + ' 题到期</span></div>'
         + '<div class="hint" style="margin-top:6px">只考错题本里到复习时间的题，按题型自动组卷，交卷后按要点判分。</div>'
-        + '</div>';
+        + examCta() + '</div>';
     }
     papers.forEach(paper => {
       const total = examAllItems(paper).length;
-      html += '<div class="card exam-paper-card" data-act="exam-start" data-paper="' + paper.id + '">'
+      html += '<div class="card exam-paper-card" data-act="exam-start" data-paper="' + paper.id + '" role="button" tabindex="0">'
         + '<div class="row" style="justify-content:space-between"><b>' + esc(paper.title) + '</b><span class="chip">满分 ' + paper.fullScore + '</span></div>'
         + '<div class="hint" style="margin-top:6px">共 ' + total + ' 题' + (paper.desc ? ' · ' + esc(paper.desc) : '') + '</div>'
-        + '</div>';
+        + examCta() + '</div>';
     });
     return html;
   }
@@ -5144,6 +5268,14 @@ const QuizCore = (function(){
     const n = wrongCountActive();
     $badge.textContent = n > 99 ? '99+' : String(n);
     $badge.classList.toggle('hide', n === 0);
+    const activeTab = document.querySelector('.tabs .nav-btn.active');
+    if (activeTab) {
+      const tabs = activeTab.parentElement;
+      const bounds = tabs.getBoundingClientRect();
+      const item = activeTab.getBoundingClientRect();
+      if (item.right > bounds.right - 4) tabs.scrollLeft += item.right - bounds.right + 4;
+      else if (item.left < bounds.left + 4) tabs.scrollLeft += item.left - bounds.left - 4;
+    }
 
     if (state.view === 'practice') $app.innerHTML = viewPractice();
     else if (state.view === 'wrong') $app.innerHTML = viewWrong();
@@ -5397,6 +5529,14 @@ const QuizCore = (function(){
     if (sd && state.session) {
       state.session.draft = sd.value;
     }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target.closest && e.target.closest('.exam-paper-card[role="button"]');
+    if (!card || card !== e.target) return;
+    e.preventDefault();
+    card.click();
   });
 
   document.addEventListener('click', function (e) {
@@ -5816,7 +5956,7 @@ const QuizCore = (function(){
   }
 
   document.addEventListener('touchstart', function (e) {
-    if (e.touches.length !== 1 || inFormField(e.target)) {
+    if (e.touches.length !== 1 || inFormField(e.target) || e.target.closest('.topbar .tabs')) {
       touchTracking = false;
       return;
     }
